@@ -204,3 +204,32 @@ def build(store: Store, cfg: dict[str, Any], out_dir: Path) -> Path:
             encoding="utf-8")
     (out_dir / "data.json").write_text(json.dumps({"budget": budget, "last_run": last}, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
     return out_dir / "index.html"
+
+
+def build_markdown(store: Store, cfg: dict[str, Any], path: Path) -> Path:
+    """Markdown index of the portfolio: readable in the GitHub mobile app inside a PRIVATE repo."""
+    runs = store.runs()
+    portfolio = store.portfolio()
+    evals = store.latest_evaluations()
+    ideas = {i.id: i for i in store.ideas([p["idea_id"] for p in portfolio])}
+    budget = BudgetGuard(store, cfg).summary()
+    last = runs[-1] if runs else {"id": "", "metrics": {}}
+    m = last["metrics"]
+    lines = ["# IdeaScrapper — portfolio actual", "",
+             f"Run `{last['id']}` · gasto del mes **{budget['spent_eur']:.2f} €** de {budget['cap_eur']:.0f} € · "
+             f"{m.get('ideas_generated', 0)} ideas generadas · {m.get('future_opportunities', 0)} oportunidades futuras", ""]
+    for a in m.get("health", {}).get("alerts", []):
+        lines.append(f"> ⚠️ {a}")
+    lines += ["", "| Idea | Categorías | Com. | Growth | Career | Risk | Novelty | Evid. |", "|---|---|---|---|---|---|---|---|"]
+    for p in portfolio:
+        i, e = ideas.get(p["idea_id"]), evals.get(p["idea_id"])
+        if not i or not e:
+            continue
+        cats = ", ".join(CAT_LABEL[c.value] for c in e.categories)
+        lines.append(f"| [{i.title.replace('|', '/')}]({last['id']}/{i.id}.md) | {cats} | " + " | ".join(
+            f"{getattr(e, k).value:.1f}" for k in ("commercial", "engineering_growth", "career_capital", "execution_risk",
+                                                   "novelty", "evidence_confidence")) + " |")
+    lines += ["", "Feedback: `python -m ideascrapper feedback <idea_id> <outcome>` (ver docs/LEARNING.md)."]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path

@@ -8,7 +8,7 @@
 | Gasto máximo por ejecución | 30 % del mensual (3 €) | `budget.max_run_fraction` |
 | Construcción y validación de cada MVP | ≤ 50 € | `evaluation/evaluator.py::reduce_scope`; si no cabe → oportunidad futura |
 
-Infraestructura: GitHub Actions (cron semanal) + GitHub Pages = 0 €. Si añades hosting de pago, decláralo en `budget.infra_reserve_eur` y se descuenta del presupuesto de Claude.
+Infraestructura: GitHub Actions (cron semanal) + repo privado de datos = 0 €. Como segunda barrera, pon un límite de gasto mensual en la Claude Console para la clave de IdeaScrapper. Si añades hosting de pago, decláralo en `budget.infra_reserve_eur` y se descuenta del presupuesto de Claude.
 
 ## Coste de Claude
 

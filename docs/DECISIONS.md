@@ -25,8 +25,8 @@ Cada decisión indica la alternativa más simple considerada, siguiendo el princ
 ### D6. Estrategias inventadas por Claude (*recipes*)
 - **Por qué**: «descubrimiento de nuevas estrategias de generación» sin escribir código nuevo. Se guardan las seis más recientes y compiten por cuota con la misma recompensa que las demás.
 
-### D7. SQLite + rama `state` en lugar de una base de datos alojada
-- **Por qué**: 0 €, portable, inspeccionable. La ejecución en GitHub Actions restaura y guarda el estado en una rama aparte para no ensuciar `main`.
+### D7. SQLite en un repo privado de datos, separado del código público
+- **Por qué**: 0 €, portable, inspeccionable, y el código puede seguir siendo público como portfolio. El workflow restaura y guarda el estado en el repo privado con un token limitado a ese repo; nada se escribe en el repo público ni en artefactos (que en un repo público también son públicos). Si no hay repo privado configurado, la ejecución se detiene.
 
 ### D8. Fixtures nunca cuentan como evidencia
 - **Por qué**: §10 exige separar lo observado de lo estimado. Las 20 señales de ejemplo permiten ejecutar sin red, pero su `source="fixture"` las excluye de Evidence Confidence y de la base «observada».

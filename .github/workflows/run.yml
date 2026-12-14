@@ -1,56 +1,60 @@
-# Ejecución autónoma semanal (coste de infraestructura: 0 €).
-# - Estado (SQLite + informes) persiste en la rama `state`.
-# - Claude se usa solo si existe el secret ANTHROPIC_API_KEY; el gasto lo limita BudgetGuard (< 10 €/mes).
-# - El dashboard se publica en GitHub Pages solo si la variable de repo PUBLISH_DASHBOARD == 'true'
-#   (OJO: en un repo público, el dashboard y la rama `state` son públicos).
+# Ejecución autónoma semanal con el código PÚBLICO y los datos PRIVADOS.
+#
+# Configuración (una sola vez, ver docs/OPERATIONS.md):
+#   secrets.ANTHROPIC_API_KEY  → clave de Claude (cifrada por GitHub; nunca visible en el repo, los logs ni los forks)
+#   secrets.STATE_REPO_TOKEN   → token fine-grained con permiso Contents: read/write SOLO sobre el repo privado de datos
+#   vars.STATE_REPO            → repo privado de datos, p. ej. HugoLopezGon/IdeaScrapper-data
+#
+# Seguridad:
+# - Solo se dispara por cron o manualmente (workflow_dispatch): nadie externo puede lanzarlo.
+#   NUNCA añadas `pull_request_target` aquí: expondría los secrets a PRs de desconocidos.
+# - Nada de ideas, informes ni dashboard se escribe en este repo público, ni en artefactos (también serían públicos).
+# - Los logs solo contienen cifras agregadas.
 name: ideascrapper-run
 on:
   schedule:
     - cron: "17 5 * * 1"   # lunes 05:17 UTC
   workflow_dispatch:
 permissions:
-  contents: write
-  pages: write
-  id-token: write
+  contents: read
 concurrency: {group: ideascrapper-run, cancel-in-progress: false}
 jobs:
   run:
+    if: github.repository_owner == 'HugoLopezGon'   # los forks no ejecutan nada
     runs-on: ubuntu-latest
+    env:
+      STATE_REPO: ${{ vars.STATE_REPO }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install -r requirements.txt
-      - name: Restore state
+      - name: Check private storage is configured
         run: |
-          if git ls-remote --exit-code --heads origin state >/dev/null; then
-            git fetch --depth 1 origin state
-            git checkout origin/state -- data reports 2>/dev/null || true
+          if [ -z "$STATE_REPO" ] || [ -z "${{ secrets.STATE_REPO_TOKEN != '' && 'x' || '' }}" ]; then
+            echo "::error::Configura vars.STATE_REPO y secrets.STATE_REPO_TOKEN (docs/OPERATIONS.md). No se guardará nada en el repo público."
+            exit 1
           fi
+      - name: Restore private state
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.STATE_REPO }}
+          token: ${{ secrets.STATE_REPO_TOKEN }}
+          path: _state
+      - run: |
+          mkdir -p _state/data _state/reports _state/site
+          ln -s "$PWD/_state/data" data
+          ln -s "$PWD/_state/reports" reports
+          ln -s "$PWD/_state/site" site
       - name: Run Double Diamond cycle
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        run: python -m ideascrapper -v run
-      - name: Persist state
+        run: python -m ideascrapper run
+      - name: Persist to private repo
+        working-directory: _state
         run: |
           git config user.name "ideascrapper-bot"
           git config user.email "ideascrapper-bot@users.noreply.github.com"
-          mkdir -p /tmp/state && cp -r data reports /tmp/state/ && cp -r site /tmp/site
-          git checkout --orphan state-tmp
-          git rm -rf --cached . >/dev/null
-          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
-          cp -r /tmp/state/* .
-          git add data reports
-          git commit -qm "state: $(date -u +%FT%TZ)"
-          git push -f origin state-tmp:state
-      - if: vars.PUBLISH_DASHBOARD == 'true'
-        uses: actions/upload-pages-artifact@v3
-        with: {path: /tmp/site}
-  deploy-dashboard:
-    if: vars.PUBLISH_DASHBOARD == 'true'
-    needs: run
-    runs-on: ubuntu-latest
-    environment: {name: github-pages, url: "${{ steps.deployment.outputs.page_url }}"}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+          git add -A
+          git commit -qm "run $(date -u +%FT%TZ)" || echo "nothing to commit"
+          git push -q

@@ -28,9 +28,10 @@ python -m ideascrapper portfolio                   # oportunidades actuales
 python -m ideascrapper feedback <idea_id> missing_current_skills --note "nunca he usado grafos"
 python -m ideascrapper status                      # presupuesto, salud y métricas
 open site/index.html                               # dashboard (móvil primero)
+# reports/README.md                                # índice del portfolio en Markdown
 ```
 
-Credenciales de Claude: `ant auth login` (o la variable `ANTHROPIC_API_KEY`). Sin credenciales todo funciona igual, solo que sin las estrategias de Claude.
+Credenciales de Claude: en local, `ant auth login` (o la variable `ANTHROPIC_API_KEY`); en GitHub Actions, el secret `ANTHROPIC_API_KEY` (nunca en el código). Sin credenciales todo funciona igual, solo que sin las estrategias de Claude.
 
 ## Qué recibes por oportunidad
 
@@ -42,8 +43,9 @@ Cinco categorías no excluyentes: **Quick Wins**, **Commercial Ventures**, **Eng
 
 ## Restricciones que se mantienen
 
-- Presupuesto operativo **< 10 €/mes** (límite duro validado en código; GitHub Actions + Pages = 0 €).
+- Presupuesto operativo **< 10 €/mes** (límite duro validado en código; GitHub Actions + repo privado de datos = 0 €).
 - Presupuesto por MVP **≤ 50 €**.
+- **Código público, datos privados**: la API key va como *secret* de Actions y las ideas, informes y dashboard se guardan solo en un repo privado aparte ([docs/OPERATIONS.md](docs/OPERATIONS.md)).
 - Seguridad, privacidad, legalidad (solo APIs públicas, sin datos personales), autonomía (ejecución semanal programada) y accesibilidad móvil (dashboard estático responsive, claro/oscuro).
 
 ## Documentación

@@ -5,3 +5,4 @@ data/
 reports/
 site/
 .env
+_state/

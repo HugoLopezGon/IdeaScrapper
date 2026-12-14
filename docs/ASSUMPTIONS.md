@@ -12,10 +12,10 @@ El repositorio estaba vacío cuando se aplicó el *Strategic Override* y la espe
 | Motor determinista | estrategia `Deterministic` + procesamiento (extracción, deduplicación) |
 | Continuous Learning Engine | `learning.py` |
 | Dashboard | `site/` estático, móvil primero |
-| Seguridad | sin secretos en el repo; la clave de Claude solo como secret de Actions o perfil local |
-| Privacidad | solo fuentes públicas; no se almacenan datos personales más allá del texto público y la URL de cada señal |
+| Seguridad | sin secretos en el repo; la clave de Claude solo como secret de Actions o perfil local; el workflow no corre en forks ni en PRs |
+| Privacidad | ideas e informes solo en un repo privado; logs con cifras agregadas; solo fuentes públicas; no se almacenan datos personales más allá del texto público y la URL de cada señal |
 | Legalidad | APIs públicas oficiales (Algolia HN, Reddit JSON, GitHub Search) con User-Agent identificable; sin scraping de sitios que lo prohíban |
 | Autonomía | ejecución semanal programada en GitHub Actions |
-| Accesibilidad móvil | dashboard responsive, modo claro/oscuro, tabla equivalente a cada gráfico |
+| Accesibilidad móvil | dashboard responsive, modo claro/oscuro, tabla equivalente a cada gráfico; índice Markdown legible en la app de GitHub |
 
 **Si tienes la especificación original**, añádela como `docs/ORIGINAL_SPEC.md`: cualquier requisito que no esté reflejado aquí puede incorporarse sin cambiar la arquitectura.

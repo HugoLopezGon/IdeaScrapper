@@ -8,7 +8,7 @@ import sys
 
 from .budget import BudgetGuard
 from .config import load_config, resolve
-from .dashboard import build
+from .dashboard import build, build_markdown
 from .learning import LearningEngine
 from .models import Outcome
 from .storage import Store
@@ -45,12 +45,13 @@ def main(argv: list[str] | None = None) -> int:
         from .pipeline import run
         res = run(cfg, offline=a.offline, store=store)
         build(store, cfg, resolve(cfg, "site"))
+        build_markdown(store, cfg, resolve(cfg, "reports") / "README.md")
         m = res["metrics"]
         print(f"{res['run_id']}: {m['ideas_generated']} ideas, portfolio {m['portfolio_size']}, "
               f"Claude calls {m['llm_calls']}, month spend {m['budget']['spent_eur']:.3f} €")
         for alert in m["health"]["alerts"]:
             print("ALERT:", alert)
-        print("reports:", res["reports_dir"])
+        # Only aggregate numbers here: in a public repo, CI logs are public. Idea content stays in reports/.
     elif a.cmd == "dashboard":
         print(build(store, cfg, resolve(cfg, "site")))
     elif a.cmd == "status":
