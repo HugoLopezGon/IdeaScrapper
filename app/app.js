@@ -2,6 +2,7 @@
 // IdeaScrapper phone app. Static shell (public); all data comes from YOUR private repo through
 // the GitHub API with a token stored only on this device. No server, no third parties.
 
+const UI_VERSION = "ui-2026-12-14b";   // shown in Ajustes: tells which interface the phone loaded
 const DEFAULTS = { owner: "HugoLopezGon", code: "IdeaScrapper", data: "IdeaScrapper-data", workflow: "run.yml" };
 const CAT = { quick_win: ["Quick Win", 0], commercial_venture: ["Commercial Venture", 1], engineering_challenge: ["Engineering Challenge", 2],
   high_risk_high_upside: ["High-Risk High-Upside", 3], experimental_concept: ["Experimental", 4] };
@@ -287,7 +288,7 @@ function viewSettings() {
     <p class="muted">Con la app abierta: notificación local al terminar (estado: ${esc(perm)}).
     En segundo plano: instala la app <b>ntfy</b> y suscríbete a tu tema privado (ver docs/APP.md).</p>
     <button id="notif">Activar notificaciones</button></div>
-  <div class="card muted">${window.IdeaAndroid?.version ? `App Android #${window.IdeaAndroid.version()} · la interfaz se actualiza sola al abrirla.`
+  <div class="card muted">Interfaz: <b>${UI_VERSION}</b> · origen: ${esc(location.hostname)}<br>${window.IdeaAndroid?.version ? `App Android #${window.IdeaAndroid.version()} · la interfaz se actualiza sola al abrirla.`
     : 'Instalar: menú del navegador → "Añadir a pantalla de inicio".'}</div>`;
 }
 
