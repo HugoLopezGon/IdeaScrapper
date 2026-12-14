@@ -38,6 +38,8 @@ def render_markdown(idea: Idea, e: Evaluation, proposal: dict[str, str] | None =
         "",
         f"`{idea.id}` · sector **{idea.sector}** · estrategia `{idea.strategy}` · categorías: "
         + ", ".join(CAT_LABEL[c.value] for c in e.categories) + f" · Pareto front {e.pareto_rank}",
+        *[f"\n> ✍️ **Matizada con tu nota** (a partir de `{', '.join(idea.parent_ids)}`): {t.split(':', 1)[1]}"
+          for t in idea.tags if t.startswith("what_changed:")],
         "",
         "## Problema y propuesta",
         f"**Problema:** {idea.problem}",

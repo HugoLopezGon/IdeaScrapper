@@ -19,6 +19,8 @@ CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, started_at TEXT, finished_
 CREATE TABLE IF NOT EXISTS ledger (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, month TEXT, phase TEXT, model TEXT,
     input_tokens INTEGER, output_tokens INTEGER, cost_eur REAL, purpose TEXT);
 CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, payload TEXT);
+CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY AUTOINCREMENT, idea_id TEXT, note TEXT, source TEXT,
+    created_at TEXT, digested INTEGER DEFAULT 0, refined INTEGER DEFAULT 0);
 """
 
 
@@ -119,6 +121,21 @@ class Store:
 
     def feedback(self) -> list[dict[str, Any]]:
         return [dict(r) for r in self.conn.execute("SELECT * FROM feedback ORDER BY id")]
+
+    # ---- free-text notes from the founder (private; digested into preference lessons) ----
+    def add_note(self, idea_id: str, note: str, source: str = "founder") -> None:
+        self.conn.execute("INSERT INTO notes(idea_id, note, source, created_at) VALUES (?,?,?,?)",
+                          (idea_id, note, source, utcnow()))
+        self.conn.commit()
+
+    def notes(self, *, undigested: bool = False, unrefined: bool = False) -> list[dict[str, Any]]:
+        q = "SELECT * FROM notes WHERE 1=1" + (" AND digested=0" if undigested else "") + (" AND refined=0" if unrefined else "")
+        return [dict(r) for r in self.conn.execute(q + " ORDER BY id")]
+
+    def mark_notes(self, ids: Iterable[int], field: str) -> None:
+        assert field in ("digested", "refined")
+        self.conn.executemany(f"UPDATE notes SET {field}=1 WHERE id=?", [(i,) for i in ids])
+        self.conn.commit()
 
     # ---- portfolio / runs ----
     def save_portfolio(self, run_id: str, entries: list[dict[str, Any]]) -> None:

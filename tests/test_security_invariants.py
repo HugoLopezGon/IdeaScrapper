@@ -37,5 +37,22 @@ def test_published_artifacts_contain_code_only():
     android = (WF / "android.yml").read_text(encoding="utf-8")
     assert "secrets." not in android
     gitignore = (WF.parent.parent / ".gitignore").read_text(encoding="utf-8")
-    for p in ("data/", "reports/", "site/", "_state/", ".env"):
+    for p in ("data/", "reports/", "site/", "_state/", ".env", "inbox/"):
         assert p in gitignore
+
+
+def test_notes_never_travel_through_public_workflow():
+    app = (WF.parent.parent / "app" / "app.js").read_text(encoding="utf-8")
+    # with the notes token, the app writes to the private repo and dispatches with an EMPTY feedback input
+    assert "await putInbox(" in app and 'dispatch({ mode: "feedback", feedback: "" })' in app
+    assert "dataRepo()}/contents/inbox/" in app and "token: S.notesToken" in app
+    run = (WF / "run.yml").read_text(encoding="utf-8")
+    assert "python -m ideascrapper ingest-inbox" in run
+    assert '[ "$ok" = 1 ]' in run          # persist fails loudly if it cannot push
+
+
+def test_android_bridge_only_copies_and_shares():
+    java = next((WF.parent.parent / "android").rglob("MainActivity.java")).read_text(encoding="utf-8")
+    exposed = java.count("@JavascriptInterface")
+    assert exposed == 2 and "public void copy(" in java and "public void share(" in java
+    assert "setAllowFileAccess(false)" in java

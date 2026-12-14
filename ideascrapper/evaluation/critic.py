@@ -66,10 +66,10 @@ def _brief(idea: Idea, e: Evaluation) -> dict[str, Any]:
             "evidence": e.evidence_confidence.rationale}
 
 
-def critique(llm: Any, pairs: list[tuple[Idea, Evaluation]]) -> int:
+def critique(llm: Any, pairs: list[tuple[Idea, Evaluation]], founder: str = "") -> int:
     if not llm or not pairs:
         return 0
-    data = llm.complete_json("critical", CRITIC_SYSTEM, json.dumps([_brief(i, e) for i, e in pairs], ensure_ascii=False),
+    data = llm.complete_json("critical", CRITIC_SYSTEM + founder, json.dumps([_brief(i, e) for i, e in pairs], ensure_ascii=False),
                              CRITIC_SCHEMA, purpose=f"critique x{len(pairs)}")
     if not data:
         return 0
@@ -107,12 +107,12 @@ def alternatives(llm: Any, pairs: list[tuple[Idea, Evaluation]]) -> int:
     return len(data.get("items", []))
 
 
-def converge(llm: Any, pairs: list[tuple[Idea, Evaluation]]) -> dict[str, dict[str, str]]:
+def converge(llm: Any, pairs: list[tuple[Idea, Evaluation]], founder: str = "") -> dict[str, dict[str, str]]:
     if not llm or not pairs:
         return {}
     user = ("Turn each selected idea into a coherent proposal where every component contributes to the real need. "
             "Remove anything decorative. Keep the first experiment under 50 EUR.\n"
             + json.dumps([_brief(i, e) | {"components": [c.__dict__ for c in i.components],
                                            "elaborations": i.elaborations} for i, e in pairs], ensure_ascii=False))
-    data = llm.complete_json("convergence", CRITIC_SYSTEM, user, CONV_SCHEMA, purpose=f"convergence x{len(pairs)}")
+    data = llm.complete_json("convergence", CRITIC_SYSTEM + founder, user, CONV_SCHEMA, purpose=f"convergence x{len(pairs)}")
     return {p["idea_id"]: p for p in (data or {}).get("proposals", [])}

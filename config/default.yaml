@@ -79,6 +79,16 @@ learning:
     novelty_drop: 0.15           # caída relativa de novedad media que dispara alerta
     acceptance_rise: 0.10
 
+# Notas en texto libre desde la app (§8/§9). Viven solo en el repo privado.
+# - Se resumen en "lecciones" con un modelo barato (una llamada por ejecución, céntimos).
+# - Las ideas con nota se "matizan": Claude crea una versión corregida que compite en la selección.
+# - NO tocan la generación divergente ni el modelo comercial: la creatividad sigue sin restricciones.
+notes:
+  digest_model: claude-haiku-5-5
+  max_lessons: 12
+  max_note_chars: 1000
+  max_refinements_per_run: 3
+
 sources:
   hackernews: {enabled: true, queries: ["is there a tool", "I wish there was", "ask hn: how do you", "we built an internal tool", "spreadsheet hell"], hits_per_query: 20}
   reddit: {enabled: true, subreddits: ["SaaS", "smallbusiness", "Entrepreneur", "sysadmin", "dataengineering", "MachineLearning", "freelance", "accounting"], limit: 25}
@@ -89,4 +99,5 @@ paths:
   db: data/ideascrapper.sqlite
   reports: reports
   site: site
+  inbox: inbox                 # notas/valoraciones que deja la app (repo privado)
   founder_profile: config/founder_profile.yaml

@@ -49,6 +49,7 @@ class Outcome(str, Enum):
     PREMATURE = "premature_opportunity"
     ACCEPTED = "accepted"
     PURSUING = "pursuing"
+    LEARNING_PROJECT = "learning_project"   # "para aprender / portfolio": no commercial signal
 
 
 @dataclass

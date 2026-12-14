@@ -56,6 +56,20 @@ Es distinto del de los datos, con el mínimo de permisos. Ve a Settings (cuenta)
 
   Nada más. Con este token nadie puede modificar tu código ni tus datos directamente.
 
+**Token de notas (opcional, recomendado).** Para escribir notas en texto sobre las ideas, crea otro token:
+
+- **Nombre:** `ideascrapper-notas`
+- **Repository access:** *Only select repositories* → **solo** `IdeaScrapper-data`
+- **Permisos:** **Contents: Read and write**. Nada más.
+
+Pégalo en Ajustes → *Token de notas*. Va aparte para que el token del teléfono **nunca** pueda escribir en el repo
+público de código. Las notas van directas al repo privado (`inbox/`) y nunca aparecen en los logs públicos.
+
+En la pestaña **Ideas**:
+- **Ordenar por**: orden del agente (Pareto), 🎯 Mi objetivo (0,4·Carrera + 0,3·Crecimiento + 0,2·Comercial − 0,1·Riesgo) o una sola dimensión.
+- **✍️ Nota** por idea y la valoración **🎓 Para aprender / portfolio**.
+- **📋 Copiar informe** y **📤 Compartir** (abre el menú de Android: p. ej. para pegarlo en la app de Claude).
+
 ### 3. Instalar en el teléfono
 1. Abre la URL en Chrome (Android) o Safari (iPhone).
 2. Usa el menú → **Añadir a pantalla de inicio**.
@@ -78,6 +92,8 @@ Teléfono (app) ──POST dispatch/cancel──▶ GitHub Actions (repo públic
        ▲                                     │ ejecuta con ANTHROPIC_API_KEY (secret)
        │ GET kpis.json / informes            ▼
        └──────────── repo privado ◀── guarda estado, informes y kpis.json
+       │                                     ▲
+       └──PUT inbox/*.json (token de notas)──┘ notas y valoraciones (se leen al empezar cada ejecución)
 ntfy ◀── notificación con cifras agregadas ──┘
 ```
 

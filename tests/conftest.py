@@ -37,7 +37,16 @@ class FakeMessages:
         self.log.append(kw)
         props = kw["output_config"]["format"]["schema"]["properties"]
         user = kw["messages"][0]["content"]
-        if "ideas" in props:
+        if "ideas" in props and "parent_id" in props["ideas"]["items"]["properties"]:
+            data = {"ideas": [{"parent_id": d["parent_id"], "title": f"Refined {d['title']} for creators",
+                               "problem": "creator brand deals hide unfair clauses", "solution": f"narrowed: {d['founder_notes'][0]}",
+                               "sector": d["sector"], "target_customer": "content creators", "technologies": ["rag"],
+                               "yes_and": ["negotiation email"], "what_changed": "Nicho de creadores aplicado"}
+                              for d in json.loads(user)]}
+        elif "lessons" in props:
+            data = {"lessons": [{"text": "Tiene acceso a creadores de contenido", "kind": "context"},
+                                {"text": "Prefiere nichos concretos", "kind": "likes"}]}
+        elif "ideas" in props:
             data = {"ideas": [{"title": f"LLM idea {len(self.log)}-{k}", "problem": WORDS[len(self.log) % len(WORDS)] + " reconciliation",
                                "solution": f"{WORDS[(len(self.log) + k) % len(WORDS)]} approach with {WORDS[(k * 3) % len(WORDS)]} agents",
                                "sector": "accounting_finance", "target_customer": "bookkeepers", "technologies": ["rag", "multi_agent"],

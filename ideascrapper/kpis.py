@@ -12,7 +12,8 @@ from typing import Any
 
 from .budget import BudgetGuard
 from .ideation import StrategyAllocator
-from .learning import REJECTING
+from .learning import POSITIVE, REJECTING
+from .preferences import lessons
 from .models import Outcome, utcnow
 from .storage import Store
 
@@ -40,7 +41,7 @@ def build_kpis(store: Store, cfg: dict[str, Any]) -> dict[str, Any]:
         })
     fb = store.feedback()
     counts = Counter(f["outcome"] for f in fb)
-    acc = counts[Outcome.ACCEPTED.value] + counts[Outcome.PURSUING.value]
+    acc = sum(counts[o.value] for o in POSITIVE)
     rej = sum(counts[o.value] for o in REJECTING)
 
     portfolio = store.portfolio()
@@ -48,6 +49,9 @@ def build_kpis(store: Store, cfg: dict[str, Any]) -> dict[str, Any]:
     ideas = {i.id: i for i in store.ideas([p["idea_id"] for p in portfolio])}
     last_run = runs[-1]["id"] if runs else ""
     latest_outcome = {f["idea_id"]: f["outcome"] for f in fb}
+    notes_by_idea: dict[str, list[str]] = {}
+    for n in store.notes():
+        notes_by_idea.setdefault(n["idea_id"], []).append(n["note"])
     items = []
     for p in portfolio:
         i, e = ideas.get(p["idea_id"]), evals.get(p["idea_id"])
@@ -60,6 +64,7 @@ def build_kpis(store: Store, cfg: dict[str, Any]) -> dict[str, Any]:
             "mvp_weeks": e.estimates.mvp_weeks, "mvp_cost": e.estimates.mvp_cost_eur,
             "learning_weeks": e.estimates.learning_weeks, "missing_skills": e.skill_gap.missing,
             "report": f"reports/{last_run}/{i.id}.md", "feedback": latest_outcome.get(i.id),
+            "notes": notes_by_idea.get(i.id, [])[-3:], "refined_from": i.parent_ids if i.strategy == "founder_refinement" else [],
         })
     return {
         "generated_at": utcnow(),
@@ -71,6 +76,7 @@ def build_kpis(store: Store, cfg: dict[str, Any]) -> dict[str, Any]:
                      "acceptance": round(acc / (acc + rej), 3) if acc + rej else None},
         "health": (store.get_state("health_history", []) or [None])[-1],
         "learning_backlog": store.get_state("learning_backlog", []),
+        "lessons": lessons(store),
         "portfolio": items,
         "outcomes": [o.value for o in Outcome],
     }

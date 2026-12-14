@@ -31,7 +31,10 @@ UPDATES: dict[Outcome, list[tuple[str, float]]] = {
     Outcome.ACCEPTABLE_RISK: [],
     Outcome.ACCEPTED: [("commercial", +0.03), ("engineering", +0.02), ("career", +0.02)],
     Outcome.PURSUING: [("commercial", +0.04), ("engineering", +0.03), ("career", +0.03)],
+    # Wanted for learning/portfolio, explicitly NOT for money: commercial calibration untouched.
+    Outcome.LEARNING_PROJECT: [("engineering", +0.03), ("career", +0.03)],
 }
+POSITIVE = {Outcome.ACCEPTED, Outcome.PURSUING, Outcome.LEARNING_PROJECT}
 REJECTING = {Outcome.BAD_IDEA, Outcome.COMMERCIAL_RISK, Outcome.INACCESSIBLE_DEPENDENCY}
 REQUEUE = {Outcome.MISSING_EVIDENCE, Outcome.PREMATURE, Outcome.WRONG_HYPOTHESIS, Outcome.BAD_IMPLEMENTATION}
 
@@ -49,6 +52,8 @@ class LearningEngine:
         if idea is None:
             raise KeyError(f"unknown idea {idea_id}")
         self.store.add_feedback(idea_id, outcome.value, source, note)
+        if note:
+            self.store.add_note(idea_id, note, source)
         lr = self.cfg["learning"]["selection_learning_rate"] / 0.10
         applied = []
         for model, delta in UPDATES[outcome]:
@@ -104,7 +109,7 @@ class LearningEngine:
     def health(self, run_metrics: dict[str, Any]) -> dict[str, Any]:
         hist: list[dict[str, Any]] = self.store.get_state("health_history", [])
         fb = self.store.feedback()
-        accepted = sum(1 for f in fb if f["outcome"] in (Outcome.ACCEPTED.value, Outcome.PURSUING.value))
+        accepted = sum(1 for f in fb if f["outcome"] in {o.value for o in POSITIVE})
         rejected = sum(1 for f in fb if f["outcome"] in {o.value for o in REJECTING})
         acceptance = accepted / (accepted + rejected) if accepted + rejected else None
         point = {"novelty": run_metrics.get("portfolio_mean_novelty"), "acceptance": acceptance,

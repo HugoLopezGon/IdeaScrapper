@@ -47,21 +47,22 @@ class ClaudeClient:
             self._client = anthropic.Anthropic()
         return self._client
 
-    def estimate(self, phase: str, prompt_chars: int, max_tokens: int) -> float:
+    def estimate(self, phase: str, prompt_chars: int, max_tokens: int, model: str | None = None) -> float:
         # ~3.5 chars/token for input; worst case for output (incl. thinking).
-        return cost_eur(self.models[phase], int(prompt_chars / 3.5) + 200, max_tokens, self.guard.usd_to_eur)
+        return cost_eur(model or self.models[phase], int(prompt_chars / 3.5) + 200, max_tokens, self.guard.usd_to_eur)
 
     def complete_json(self, phase: str, system: str, user: str, schema: dict[str, Any], purpose: str,
-                      max_tokens: int | None = None) -> dict[str, Any] | None:
+                      max_tokens: int | None = None, model: str | None = None) -> dict[str, Any] | None:
+        """model overrides the phase's model (e.g. a cheap model for small bookkeeping calls)."""
         if not self.enabled:
             return None
         max_tokens = max_tokens or self.max_tokens
-        est = self.estimate(phase, len(system) + len(user) + len(json.dumps(schema)), max_tokens)
+        est = self.estimate(phase, len(system) + len(user) + len(json.dumps(schema)), max_tokens, model)
         if not self.guard.can_spend(phase, est):
             self.skipped_for_budget += 1
             log.info("budget: skip %s call (%s, est %.4f €)", phase, purpose, est)
             return None
-        model = self.models[phase]
+        model = model or self.models[phase]
         kwargs: dict[str, Any] = dict(
             model=model,
             max_tokens=max_tokens,

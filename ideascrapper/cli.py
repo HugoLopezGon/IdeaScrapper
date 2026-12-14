@@ -35,6 +35,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("portfolio", help="list current portfolio")
     fb = sub.add_parser("apply-feedback", help="batch feedback 'idea_id:outcome,idea_id:outcome' (sent from the phone app)")
     fb.add_argument("batch")
+    sub.add_parser("ingest-inbox", help="apply notes/ratings the phone app left in the private repo's inbox/")
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO if a.verbose else logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
 
@@ -96,7 +97,57 @@ def _dispatch(a: argparse.Namespace, cfg: dict, store: Store) -> int:
                 print("skip unknown idea")
         write_kpis(store, cfg, resolve(cfg, "site") / "kpis.json")
         print(f"feedback applied: {applied}")
+    elif a.cmd == "ingest-inbox":
+        res = ingest_inbox(store, cfg)
+        if res["files"]:
+            write_kpis(store, cfg, resolve(cfg, "site") / "kpis.json")
+        # Counts only: the notes themselves never reach the (public) logs.
+        print(f"inbox: {res['files']} files, {res['ratings']} ratings, {res['notes']} notes, {res['skipped']} skipped")
     return 0
+
+
+IDEA_ID = re.compile(r"idea_[0-9a-f]{12}")
+
+
+def ingest_inbox(store: Store, cfg: dict) -> dict[str, int]:
+    """inbox/*.json = {"items": [{"idea_id": ..., "outcome": optional, "note": optional}]}.
+
+    Written by the phone app straight into the PRIVATE repo (so free text never travels through
+    the public repo's workflow inputs or logs). Every field is validated; files are deleted once read.
+    """
+    from .preferences import clean_note
+    inbox = resolve(cfg, "inbox")
+    res = {"files": 0, "ratings": 0, "notes": 0, "skipped": 0}
+    if not inbox.is_dir():
+        return res
+    engine = LearningEngine(store, cfg)
+    valid = {o.value for o in Outcome}
+    max_chars = cfg["notes"]["max_note_chars"]
+    for path in sorted(inbox.glob("*.json")):
+        res["files"] += 1
+        try:
+            items = json.loads(path.read_text(encoding="utf-8")).get("items", [])
+            items = items if isinstance(items, list) else []
+        except (ValueError, AttributeError):
+            items = []
+            res["skipped"] += 1
+        for it in items[:200]:
+            if not isinstance(it, dict) or not IDEA_ID.fullmatch(str(it.get("idea_id", ""))) or store.idea(it["idea_id"]) is None:
+                res["skipped"] += 1
+                continue
+            outcome = it.get("outcome") or ""
+            note = clean_note(it.get("note"), max_chars)
+            if outcome and outcome not in valid:
+                res["skipped"] += 1
+                continue
+            if outcome:
+                engine.record(it["idea_id"], Outcome(outcome), note=note, source="phone")
+                res["ratings"] += 1
+            elif note:
+                store.add_note(it["idea_id"], note, "phone")
+            res["notes"] += bool(note)
+        path.unlink()
+    return res
 
 
 if __name__ == "__main__":

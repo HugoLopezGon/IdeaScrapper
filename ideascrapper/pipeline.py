@@ -20,8 +20,10 @@ from .evaluation import Evaluator
 from .evaluation.critic import alternatives, converge, critique
 from .extraction import extract_needs
 from .ideation import IdeationContext, StrategyAllocator, run_divergence
+from .ideation.engine import dedupe
 from .learning import LearningEngine, hhi
 from .llm import ClaudeClient
+from . import preferences
 from .report import render_markdown, report_dict
 from .selection import PortfolioSelector
 from .sources import collect_all
@@ -45,6 +47,9 @@ def run(cfg: dict[str, Any], *, offline: bool = False, llm_client: Any = None, s
     llm = ClaudeClient(cfg, guard, client=llm_client)
     learning = LearningEngine(store, cfg)
     strat_alloc = StrategyAllocator(store, cfg)
+    # Founder notes → preference lessons (separate model; cheap call, or raw notes without Claude).
+    notes_digested = preferences.digest(store, llm, cfg)
+    founder = preferences.brief(store)
 
     # ---- Discover ----
     signals, source_status = collect_all(cfg, offline=offline)
@@ -64,6 +69,9 @@ def run(cfg: dict[str, Any], *, offline: bool = False, llm_client: Any = None, s
     ctx = IdeationContext(needs=needs, history=history, rejected=learning.sample_rejected(rng), rng=rng, cfg=cfg,
                           llm=llm if llm.enabled else None, archive_vectors=[vector(h.text()) for h in history])
     new_ideas, quota = run_divergence(ctx, store, strat_alloc)
+    # Ideas the founder annotated get a "matizada" version; it competes like any other candidate.
+    refined = dedupe(preferences.refine(store, llm if llm.enabled else None, cfg), {i.id for i in history + new_ideas})
+    new_ideas += refined
     store.add_ideas(new_ideas, run_id)
 
     # ---- Deliver (convergent) ----
@@ -77,11 +85,11 @@ def run(cfg: dict[str, Any], *, offline: bool = False, llm_client: Any = None, s
     selector = PortfolioSelector(cfg, profile)
     prelim = selector.select(candidates, evals, seed=seed or 0)
     top = [(candidates[p["idea_id"]], evals[p["idea_id"]]) for p in prelim["portfolio"]][:8]
-    n_crit = critique(llm, top)
+    n_crit = critique(llm, top, founder)
     n_alt = alternatives(llm, [(i, e) for i, e in top if e.evidence_confidence.value < 5][:6])
     result = selector.select(candidates, evals, seed=seed or 0) if n_crit else prelim
     portfolio = result["portfolio"]
-    proposals = converge(llm, [(candidates[p["idea_id"]], evals[p["idea_id"]]) for p in portfolio][:6])
+    proposals = converge(llm, [(candidates[p["idea_id"]], evals[p["idea_id"]]) for p in portfolio][:6], founder)
 
     if proposals:
         store.set_state("proposals", (store.get_state("proposals", {}) or {}) | proposals)
@@ -108,7 +116,8 @@ def run(cfg: dict[str, Any], *, offline: bool = False, llm_client: Any = None, s
         d["portfolio"] += i.id in in_portfolio
         d["pareto"] += evals[i.id].pareto_rank == 0
         d["novelty_sum"] += evals[i.id].novelty.value / 10
-    strat_alloc.update({k: dict(v) for k, v in per_strategy.items()})
+    # founder_refinement is driven by the founder's notes, not a learned generator: kept out of the bandit.
+    strat_alloc.update({k: dict(v) for k, v in per_strategy.items() if k != preferences.REFINE_STRATEGY})
 
     spent = guard.store.ledger_by_phase(guard.month)
     value = {
@@ -130,6 +139,7 @@ def run(cfg: dict[str, Any], *, offline: bool = False, llm_client: Any = None, s
         "strategy_hhi": round(hhi(Counter(candidates[i].strategy for i in in_portfolio)), 3),
         "sector_hhi": round(hhi(Counter(candidates[i].sector for i in in_portfolio)), 3),
         "llm_calls": llm.calls, "llm_skipped_for_budget": llm.skipped_for_budget, "llm_enabled": llm.enabled,
+        "notes_digested": notes_digested, "refined_from_notes": len(refined),
         "critiqued": n_crit, "alternatives": n_alt, "converged": len(proposals),
         **result["metrics"],
     }

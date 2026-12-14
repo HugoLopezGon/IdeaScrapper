@@ -3,6 +3,8 @@
 # Configuración (una sola vez, ver docs/OPERATIONS.md y docs/APP.md):
 #   secrets.ANTHROPIC_API_KEY  → clave de Claude (cifrada; nunca visible en el repo, los logs ni los forks)
 #   secrets.STATE_REPO_TOKEN   → token fine-grained, Contents: read/write SOLO sobre el repo privado de datos
+# La app escribe notas/valoraciones directamente en inbox/ del repo PRIVADO (token de notas),
+# así el texto libre nunca pasa por los inputs ni los logs de este repo público.
 #   secrets.NTFY_TOPIC         → (opcional) nombre secreto de tu tema de ntfy para notificaciones push
 #   vars.STATE_REPO            → repo privado de datos, p. ej. HugoLopezGon/IdeaScrapper-data
 #   vars.APP_URL               → (opcional) URL de la app, para abrirla al tocar la notificación
@@ -79,12 +81,15 @@ jobs:
           token: ${{ secrets.STATE_REPO_TOKEN }}
           path: _state
       - run: |
-          mkdir -p _state/data _state/reports _state/site
+          mkdir -p _state/data _state/reports _state/site _state/inbox
           ln -s "$PWD/_state/data" data
           ln -s "$PWD/_state/reports" reports
           ln -s "$PWD/_state/site" site
-      - name: Apply feedback from the phone
-        if: env.MODE == 'feedback'
+          ln -s "$PWD/_state/inbox" inbox
+      - name: Read notes and ratings from the phone (private inbox)
+        run: python -m ideascrapper ingest-inbox
+      - name: Apply legacy ratings (app without notes token)
+        if: env.MODE == 'feedback' && inputs.feedback != ''
         env:
           FEEDBACK: ${{ inputs.feedback }}
         run: python -m ideascrapper apply-feedback "$FEEDBACK"
@@ -100,7 +105,13 @@ jobs:
           git config user.email "ideascrapper-bot@users.noreply.github.com"
           git add -A
           git commit -qm "$MODE $(date -u +%FT%TZ)" || echo "nothing to commit"
-          git push -q
+          # The app may have dropped a new note in inbox/ meanwhile: rebase onto it (never conflicts: different files).
+          ok=0
+          for i in 1 2 3; do
+            if git pull -q --rebase && git push -q; then ok=1; break; fi
+            sleep 5
+          done
+          [ "$ok" = 1 ]
       - name: Notify phone
         if: always() && env.MODE == 'run'
         env:

@@ -7,7 +7,7 @@ const CAT = { quick_win: ["Quick Win", 0], commercial_venture: ["Commercial Vent
   high_risk_high_upside: ["High-Risk High-Upside", 3], experimental_concept: ["Experimental", 4] };
 const SCORE = [["commercial", "Comercial"], ["engineering_growth", "Crecimiento"], ["career_capital", "Carrera"],
   ["execution_risk", "Riesgo"], ["novelty", "Novedad"], ["evidence_confidence", "Evidencia"]];
-const OUTCOME_ES = { accepted: "👍 Me interesa", pursuing: "🚀 La voy a construir", bad_idea: "👎 Mala idea", commercial_risk: "💸 Riesgo comercial",
+const OUTCOME_ES = { accepted: "👍 Me interesa", pursuing: "🚀 La voy a construir", learning_project: "🎓 Para aprender / portfolio", bad_idea: "👎 Mala idea", commercial_risk: "💸 Riesgo comercial",
   missing_current_skills: "📚 Me faltan conocimientos", high_technical_complexity: "🧩 Muy compleja", missing_evidence: "🔍 Falta evidencia",
   premature_opportunity: "⏳ Prematura", wrong_hypothesis: "🔄 Hipótesis errónea", inaccessible_dependency: "🔒 Dependencia inaccesible",
   bad_implementation: "🛠 Mala implementación", acceptable_risk: "✅ Riesgo asumible" };
@@ -16,10 +16,23 @@ const STRAT_ES = { deterministic: "Determinista", analogical_transfer: "Analogí
   counterfactual: "Contrafactual", cross_sector: "Otro sector", evolutionary: "Evolutiva", rejected_recombination: "Rechazadas",
   llm_divergent: "Claude creativo", llm_discovery: "Claude conexiones" };
 
+// "Mi objetivo": GitHub evidence first, money second. Shown to the user in the Ideas tab.
+const GOAL = { career_capital: 0.4, engineering_growth: 0.3, commercial: 0.2, execution_risk: -0.1 };
+const SORTS = { agent: "Orden del agente", goal: "🎯 Mi objetivo", career_capital: "💼 Carrera", engineering_growth: "🧠 Crecimiento",
+  commercial: "💰 Comercial", risk: "🛡️ Menor riesgo", novelty: "✨ Novedad" };
+const goalScore = (i) => Object.entries(GOAL).reduce((a, [k, w]) => a + w * (k === "execution_risk" ? i.scores[k].v - 10 : i.scores[k].v), 0) + 1;
+
+// queue: idea_id → {o: outcome or "", n: note}. Old versions stored a plain outcome string.
+const loadQueue = () => Object.fromEntries(Object.entries(JSON.parse(localStorage.getItem("is_queue") || "{}"))
+  .map(([k, v]) => [k, typeof v === "string" ? { o: v, n: "" } : v]));
+
 const S = {
   cfg: Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem("is_cfg") || "{}")),
   token: localStorage.getItem("is_token") || "",
-  queue: JSON.parse(localStorage.getItem("is_queue") || "{}"),
+  notesToken: localStorage.getItem("is_token_notes") || "",
+  sort: localStorage.getItem("is_sort") || "agent",
+  reports: {},
+  queue: loadQueue(),
   tab: "home", kpis: null, runs: [], jobs: null, poll: null, lastSeenRun: localStorage.getItem("is_last_run") || "",
 };
 
@@ -30,9 +43,10 @@ function toast(msg) { const t = $("#toast"); t.textContent = msg; t.style.displa
 
 // ---------------- GitHub API ----------------
 async function gh(path, opts = {}) {
-  if (!S.token) throw new Error("Configura tu token en Ajustes");
+  const token = opts.token || S.token;
+  if (!token) throw new Error("Configura tu token en Ajustes");
   const r = await fetch("https://api.github.com" + path, Object.assign({}, opts, {
-    headers: Object.assign({ Authorization: "Bearer " + S.token, "X-GitHub-Api-Version": "2022-11-28", Accept: "application/vnd.github+json" }, opts.headers || {}),
+    headers: Object.assign({ Authorization: "Bearer " + token, "X-GitHub-Api-Version": "2022-11-28", Accept: "application/vnd.github+json" }, opts.headers || {}),
   }));
   if (r.status === 204) return null;
   if (!r.ok) { const t = await r.text(); throw new Error(`GitHub ${r.status}: ${t.slice(0, 140)}`); }
@@ -51,6 +65,21 @@ async function loadRuns() {
   schedulePoll(!!active);
 }
 async function loadKpis() { S.kpis = JSON.parse(await raw("site/kpis.json")); }
+const b64 = (s) => { let bin = ""; new TextEncoder().encode(s).forEach((b) => (bin += String.fromCharCode(b))); return btoa(bin); };
+// Notes go straight into the PRIVATE repo (inbox/), never through the public workflow's inputs or logs.
+async function putInbox(items) {
+  const name = new Date().toISOString().replace(/[:.]/g, "-") + "-" + Math.random().toString(16).slice(2, 8) + ".json";
+  await gh(`${dataRepo()}/contents/inbox/${name}`, { method: "PUT", token: S.notesToken,
+    body: JSON.stringify({ message: "app: notas y valoraciones", content: b64(JSON.stringify({ items, created_at: new Date().toISOString() })) }) });
+}
+async function getReport(path) { return (S.reports[path] ??= await raw(path)); }
+// Copy/share: native bridge in the Android app (reliable), web APIs elsewhere.
+async function copyText(text) {
+  if (window.IdeaAndroid?.copy) { window.IdeaAndroid.copy(text); return; }
+  try { await navigator.clipboard.writeText(text); return; } catch (e) { /* fall back */ }
+  const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove();
+}
 async function dispatch(inputs) {
   await gh(`${codeRepo()}/actions/workflows/${S.cfg.workflow}/dispatches`, { method: "POST", body: JSON.stringify({ ref: "main", inputs }) });
 }
@@ -137,7 +166,7 @@ function viewHome() {
       : `<button class="primary big" id="run">▶ Ejecutar ahora</button>`}</div>
     ${last ? `<p class="muted"><a href="${esc(last.html_url)}" target="_blank" rel="noopener">Ver en GitHub</a></p>` : ""}
   </div>
-  ${nq ? `<div class="card"><div class="row"><span class="grow">${nq} valoraciones pendientes de enviar</span><button class="primary" id="sendfb">Enviar</button></div></div>` : ""}
+  ${nq ? `<div class="card"><div class="row"><span class="grow">${nq} ideas con valoración o nota pendientes de enviar</span><button class="primary" id="sendfb">Enviar</button></div></div>` : ""}
   ${k ? `
   <div class="tiles">
     <div class="card tile"><div class="k">Gasto del mes</div><div class="v">${fmt(k.budget.spent_eur, 2)} €</div><div class="d">tope ${fmt(k.budget.cap_eur, 0)} €</div></div>
@@ -186,20 +215,39 @@ function scoreBars(sc) {
     return `<span>${n}${est ? " ~" : ""}</span><div class="bar ${k === "execution_risk" ? "risk" : ""}${est}"><i style="width:${s.v * 10}%"></i></div><span>${fmt(s.v)}</span>`;
   }).join("")}</div>`;
 }
+function sorted(items) {
+  const key = { goal: goalScore, risk: (i) => -i.scores.execution_risk.v }[S.sort] || ((i) => i.scores[S.sort]?.v ?? 0);
+  return S.sort === "agent" ? items : [...items].sort((a, b) => key(b) - key(a));
+}
 function viewIdeas() {
   const k = S.kpis; if (!k) return `<div class="card muted">Sin datos todavía.</div>`;
-  const opts = (sel) => `<option value="">Valorar…</option>` + (k.outcomes || []).map((o) => `<option value="${o}" ${o === sel ? "selected" : ""}>${esc(OUTCOME_ES[o] || o)}</option>`).join("");
-  return `<p class="muted">"~" y barras atenuadas = estimado; sólidas = observado. Tus valoraciones se envían juntas desde Control.</p>` +
-    k.portfolio.map((i) => `
+  const outs = (k.outcomes || []).includes("learning_project") ? k.outcomes : [...(k.outcomes || []), "learning_project"];
+  const opts = (sel) => `<option value="">Valorar…</option>` + outs.map((o) => `<option value="${o}" ${o === sel ? "selected" : ""}>${esc(OUTCOME_ES[o] || o)}</option>`).join("");
+  const lessons = (k.lessons || []).map((l) => `<li>${esc(l.text)}</li>`).join("");
+  return `<div class="card"><div class="row"><label for="sort" style="margin:0 10px 0 0;white-space:nowrap">Ordenar por</label>
+      <select id="sort">${Object.entries(SORTS).map(([v, n]) => `<option value="${v}" ${v === S.sort ? "selected" : ""}>${n}</option>`).join("")}</select></div>
+      ${S.sort === "goal" ? `<p class="muted">🎯 = 0,4·Carrera + 0,3·Crecimiento + 0,2·Comercial − 0,1·Riesgo. Ordena, no oculta: mira siempre todas las notas.</p>` : ""}
+      ${S.sort === "agent" ? `<p class="muted">Orden del agente: primero lo mejor de cada categoría (frentes de Pareto), no un ranking único.</p>` : ""}</div>
+    ${lessons ? `<div class="card"><b>Lo que ha aprendido de tus notas</b><ul class="muted">${lessons}</ul></div>` : ""}
+    <p class="muted">"~" y barras atenuadas = estimado; sólidas = observado. Valoraciones y notas se envían juntas desde Control.</p>` +
+    sorted(k.portfolio).map((i) => `
     <div class="card">
+      ${S.sort === "goal" ? `<span class="chip" style="background:var(--s1)">🎯 ${fmt(goalScore(i))}</span>` : ""}
       <b>${esc(i.title)}</b>
+      ${(i.refined_from || []).length ? `<div class="muted">✍️ Versión matizada con tu nota</div>` : ""}
       <div class="muted">${esc(i.sector.replace(/_/g, " "))} · Pareto ${i.pareto_rank} · MVP ${fmt(i.mvp_weeks)} sem / ${fmt(i.mvp_cost, 0)} € · aprender ${fmt(i.learning_weeks)} sem</div>
       <div>${i.categories.map(chip).join("")}</div>
       ${scoreBars(i.scores)}
       ${i.missing_skills.length ? `<p class="muted">Aprenderías: ${i.missing_skills.map(esc).join(", ")}</p>` : ""}
+      ${(i.notes || []).length ? `<p class="muted">Tus notas: ${i.notes.map((n) => "«" + esc(n) + "»").join(" · ")}</p>` : ""}
       <div class="row" style="margin-top:8px">
-        <select class="grow" data-fb="${esc(i.id)}">${opts(S.queue[i.id] || i.feedback)}</select>
+        <select class="grow" data-fb="${esc(i.id)}">${opts(S.queue[i.id]?.o || i.feedback)}</select>
         <button data-report="${esc(i.report)}">Informe</button>
+      </div>
+      <textarea data-note="${esc(i.id)}" rows="2" maxlength="1000" placeholder="✍️ Nota: qué matizarías (p. ej. «buena, pero solo para creadores de contenido»)">${esc(S.queue[i.id]?.n || "")}</textarea>
+      <div class="row">
+        <button data-copy="${esc(i.report)}">📋 Copiar informe</button>
+        ${window.IdeaAndroid?.share ? `<button data-share="${esc(i.report)}">📤 Compartir</button>` : ""}
       </div>
       <div class="report" id="r-${esc(i.id)}"></div>
     </div>`).join("");
@@ -213,6 +261,10 @@ function viewSettings() {
     <p class="muted">El token se guarda solo en este teléfono. Permisos necesarios (fine-grained, repos IdeaScrapper + IdeaScrapper-data):
     <b>Actions: Read and write</b> y <b>Contents: Read-only</b>. Nada más.</p>
     <label>Token</label><input id="tok" type="password" autocomplete="off" placeholder="${S.token ? "•••••••• guardado" : "github_pat_…"}">
+    <label>Token de notas (recomendado)</label>
+    <p class="muted">Para enviar <b>notas en texto</b>: otro token fine-grained SOLO para IdeaScrapper-data con
+    <b>Contents: Read and write</b>. Las notas van directas a tu repo privado; nunca pasan por el repo público.</p>
+    <input id="tokn" type="password" autocomplete="off" placeholder="${S.notesToken ? "•••••••• guardado" : "github_pat_… (opcional)"}">
     <label>Usuario</label><input id="own" value="${esc(c.owner)}">
     <label>Repo de código (público)</label><input id="code" value="${esc(c.code)}">
     <label>Repo de datos (privado)</label><input id="data" value="${esc(c.data)}">
@@ -273,29 +325,49 @@ document.addEventListener("click", async (ev) => {
       }
     }
     if (t.id === "sendfb") {
-      const batch = Object.entries(S.queue).map(([i, o]) => `${i}:${o}`).join(",");
-      t.disabled = true; await dispatch({ mode: "feedback", feedback: batch });
-      S.queue = {}; localStorage.setItem("is_queue", "{}"); toast("Valoraciones enviadas: se aplican en ~1 min"); render();
+      const entries = Object.entries(S.queue).filter(([, q]) => q.o || q.n);
+      const hasNotes = entries.some(([, q]) => q.n);
+      if (hasNotes && !S.notesToken) { toast("Para enviar notas añade el «Token de notas» en Ajustes"); return; }
+      t.disabled = true;
+      if (S.notesToken) {
+        await putInbox(entries.map(([id, q]) => ({ idea_id: id, outcome: q.o || "", note: q.n || "" })));
+        await dispatch({ mode: "feedback", feedback: "" });
+      } else {
+        await dispatch({ mode: "feedback", feedback: entries.map(([i, q]) => `${i}:${q.o}`).join(",") });
+      }
+      S.queue = {}; localStorage.setItem("is_queue", "{}"); toast("Enviado: se aplica en ~1 min"); render();
     }
+    if (t.dataset.copy) { await copyText(await getReport(t.dataset.copy)); toast("Informe copiado: pégalo donde quieras"); }
+    if (t.dataset.share) { window.IdeaAndroid.share(await getReport(t.dataset.share)); }
     if (t.dataset.report) {
       const box = document.getElementById("r-" + t.closest(".card").querySelector("[data-fb]").dataset.fb);
       if (box.innerHTML) { box.innerHTML = ""; return; }
-      box.innerHTML = '<p class="muted">Cargando…</p>'; box.innerHTML = md(await raw(t.dataset.report));
+      box.innerHTML = '<p class="muted">Cargando…</p>'; box.innerHTML = md(await getReport(t.dataset.report));
     }
     if (t.id === "save") {
       const tok = $("#tok").value.trim();
       if (tok) { S.token = tok; localStorage.setItem("is_token", tok); }
+      const tokn = $("#tokn").value.trim();
+      if (tokn) { S.notesToken = tokn; localStorage.setItem("is_token_notes", tokn); }
       S.cfg = { owner: $("#own").value.trim(), code: $("#code").value.trim(), data: $("#data").value.trim(), workflow: "run.yml" };
       localStorage.setItem("is_cfg", JSON.stringify(S.cfg)); S.tab = "home"; await refresh(); toast("Guardado");
     }
-    if (t.id === "forget") { localStorage.removeItem("is_token"); S.token = ""; toast("Token borrado de este teléfono"); render(); }
+    if (t.id === "forget") { localStorage.removeItem("is_token"); localStorage.removeItem("is_token_notes"); S.token = ""; S.notesToken = ""; toast("Token borrado de este teléfono"); render(); }
     if (t.id === "notif" && "Notification" in window) { await Notification.requestPermission(); render(); }
   } catch (e) { toast(e.message); t.disabled = false; }
 });
+function setQueue(id, patch) {
+  const q = Object.assign({ o: "", n: "" }, S.queue[id], patch);
+  if (q.o || q.n.trim()) S.queue[id] = q; else delete S.queue[id];
+  localStorage.setItem("is_queue", JSON.stringify(S.queue));
+}
 document.addEventListener("change", (ev) => {
+  if (ev.target.id === "sort") { S.sort = ev.target.value; localStorage.setItem("is_sort", S.sort); render(); return; }
   const s = ev.target.closest("select[data-fb]"); if (!s) return;
-  if (s.value) S.queue[s.dataset.fb] = s.value; else delete S.queue[s.dataset.fb];
-  localStorage.setItem("is_queue", JSON.stringify(S.queue)); toast(`${Object.keys(S.queue).length} valoraciones pendientes`);
+  setQueue(s.dataset.fb, { o: s.value }); toast(`${Object.keys(S.queue).length} ideas con valoración o nota pendientes`);
+});
+document.addEventListener("input", (ev) => {   // typing must not re-render (keeps the keyboard open)
+  const a = ev.target.closest("textarea[data-note]"); if (a) setQueue(a.dataset.note, { n: a.value });
 });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 const IN_APK = location.hostname === "appassets.androidplatform.net";   // Android app: no service worker needed
