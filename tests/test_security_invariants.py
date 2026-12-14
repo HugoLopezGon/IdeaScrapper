@@ -17,7 +17,11 @@ def test_no_workflow_exposes_secrets_to_untrusted_triggers():
         _, on = load(f.name)
         assert "pull_request_target" not in on, f.name
         if "secrets." in text:
-            assert set(on) <= {"schedule", "workflow_dispatch"}, f"{f.name} uses secrets with {set(on)}"
+            # only triggers that strangers cannot fire: cron, manual, or a push to main (owner only)
+            assert set(on) <= {"schedule", "workflow_dispatch", "push"}, f"{f.name} uses secrets with {set(on)}"
+            if "push" in on:
+                assert on["push"]["branches"] == ["main"], f.name
+            assert "repository_owner" in text, f.name
 
 
 def test_run_workflow_keeps_data_private():
@@ -35,7 +39,9 @@ def test_published_artifacts_contain_code_only():
     app = (WF / "app.yml").read_text(encoding="utf-8")
     assert "path: app}" in app
     android = (WF / "android.yml").read_text(encoding="utf-8")
-    assert "secrets." not in android
+    # the only secret is the private-repo token used to fetch the signing key; the key never leaves the runner
+    assert set(__import__("re").findall(r"secrets\.(\w+)", android)) == {"STATE_REPO_TOKEN"}
+    assert "::add-mask::" in android and "rm -rf _state" in android and "upload-artifact" not in android
     gitignore = (WF.parent.parent / ".gitignore").read_text(encoding="utf-8")
     for p in ("data/", "reports/", "site/", "_state/", ".env", "inbox/"):
         assert p in gitignore
@@ -51,8 +57,9 @@ def test_notes_never_travel_through_public_workflow():
     assert '[ "$ok" = 1 ]' in run          # persist fails loudly if it cannot push
 
 
-def test_android_bridge_only_copies_and_shares():
+def test_android_bridge_only_copies_shares_and_reports_version():
     java = next((WF.parent.parent / "android").rglob("MainActivity.java")).read_text(encoding="utf-8")
     exposed = java.count("@JavascriptInterface")
-    assert exposed == 2 and "public void copy(" in java and "public void share(" in java
+    assert exposed == 3 and "public void copy(" in java and "public void share(" in java and "public int version(" in java
+    assert "isOurs(url)" in java          # any other URL opens in the browser, never inside the WebView
     assert "setAllowFileAccess(false)" in java

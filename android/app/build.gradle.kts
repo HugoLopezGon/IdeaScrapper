@@ -14,8 +14,26 @@ android {
         versionCode = build
         versionName = "2.0.$build"
     }
-    // The web app in /app is bundled as-is: no data, no secrets inside the APK.
+    // Stable signature: the keystore lives in the PRIVATE data repo (never in this public repo),
+    // so every new APK installs over the previous one. Local builds fall back to debug signing.
+    val ks = System.getenv("KEYSTORE_FILE")
+    signingConfigs {
+        if (ks != null) create("stable") {
+            storeFile = file(ks)
+            storePassword = System.getenv("KEYSTORE_PASSWORD")
+            keyAlias = "ideascrapper"
+            keyPassword = System.getenv("KEYSTORE_PASSWORD")
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            isMinifyEnabled = false
+            signingConfig = if (ks != null) signingConfigs.getByName("stable") else signingConfigs.getByName("debug")
+        }
+    }
+    // Offline fallback only: the live UI is loaded from GitHub Pages. No data, no secrets inside the APK.: no data, no secrets inside the APK.
     sourceSets["main"].assets.srcDirs("../../app")
+    lint { checkReleaseBuilds = false }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

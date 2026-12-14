@@ -25,6 +25,17 @@ Desde la app instalable (PWA) puedes:
 
 La app tiene una política CSP que solo le permite conectar con `api.github.com` y no guarda en caché las respuestas de la API.
 
+## Actualizaciones (sin reinstalar)
+
+- **La interfaz se actualiza sola.** La app de Android carga la interfaz desde GitHub Pages cada vez que la abres:
+  cualquier cambio en `app/` llega al teléfono en unos minutos, sin tocar nada. Sin conexión, muestra la copia
+  incluida en el APK.
+- **La parte nativa** (`android/`) cambia muy pocas veces. Cuando hay versión nueva, la pantalla **Control** muestra
+  *Hay una versión nueva de la app* → **Descargar e instalar**, y se instala **encima** de la anterior.
+- **Firma estable:** la clave de firma se genera una sola vez y se guarda en el repo **privado** de datos
+  (`signing/`). Nunca está en el repo público ni en los logs. Por eso Android acepta cada APK nuevo como actualización.
+  No borres esa carpeta: sin ella habría que desinstalar y reinstalar una vez.
+
 ## Instalación en Android (APK, la forma fácil)
 
 1. En el teléfono, abre:

@@ -64,6 +64,16 @@ async function loadRuns() {
   notifyIfFinished();
   schedulePoll(!!active);
 }
+// Native-shell updates are rare (the UI updates itself). When one exists, offer it once.
+async function checkNativeUpdate() {
+  if (!window.IdeaAndroid?.version || S.nativeUpdate !== undefined) return;
+  S.nativeUpdate = null;
+  try {
+    const rel = await gh(`/repos/${S.cfg.owner}/${S.cfg.code}/releases/latest`);
+    const latest = parseInt(String(rel.tag_name).replace("app-", ""), 10);
+    if (latest > window.IdeaAndroid.version()) S.nativeUpdate = latest;
+  } catch (e) { /* no release yet */ }
+}
 async function loadKpis() { S.kpis = JSON.parse(await raw("site/kpis.json")); }
 const b64 = (s) => { let bin = ""; new TextEncoder().encode(s).forEach((b) => (bin += String.fromCharCode(b))); return btoa(bin); };
 // Notes go straight into the PRIVATE repo (inbox/), never through the public workflow's inputs or logs.
@@ -156,7 +166,10 @@ function viewHome() {
   const nq = Object.keys(S.queue).length;
   const steps = (S.jobs || []).flatMap((j) => j.steps || []).map((s) =>
     `<li>${s.status === "completed" ? (s.conclusion === "success" ? "✅" : s.conclusion === "skipped" ? "⏭" : "❌") : s.status === "in_progress" ? "⏳" : "▫️"} ${esc(s.name)}</li>`).join("");
-  return `
+  const upd = S.nativeUpdate ? `<div class="card alert"><b>Hay una versión nueva de la app</b> (#${S.nativeUpdate}).
+    <p class="muted">Se instala encima de la actual: no pierdes nada.</p>
+    <a href="https://github.com/${esc(S.cfg.owner)}/${esc(S.cfg.code)}/releases/latest/download/IdeaScrapper.apk" target="_blank" rel="noopener"><button class="primary">⬇ Descargar e instalar</button></a></div>` : "";
+  return `${upd}
   <div class="card">
     <div class="row"><span class="status"><span class="dot ${cls}"></span>${label}</span><span class="grow"></span>
       <span class="muted">${last ? new Date(last.created_at).toLocaleString() : ""}</span></div>
@@ -274,7 +287,8 @@ function viewSettings() {
     <p class="muted">Con la app abierta: notificación local al terminar (estado: ${esc(perm)}).
     En segundo plano: instala la app <b>ntfy</b> y suscríbete a tu tema privado (ver docs/APP.md).</p>
     <button id="notif">Activar notificaciones</button></div>
-  <div class="card muted">Instalar: menú del navegador → "Añadir a pantalla de inicio".</div>`;
+  <div class="card muted">${window.IdeaAndroid?.version ? `App Android #${window.IdeaAndroid.version()} · la interfaz se actualiza sola al abrirla.`
+    : 'Instalar: menú del navegador → "Añadir a pantalla de inicio".'}</div>`;
 }
 
 // ---------------- markdown (escaped first, then minimal formatting) ----------------
@@ -307,6 +321,7 @@ function render() {
 }
 async function refresh() {
   if (!S.token) { S.tab = "settings"; render(); return; }
+  checkNativeUpdate().then(() => S.nativeUpdate && S.tab === "home" && render());
   try { await Promise.all([loadRuns(), loadKpis().catch((e) => { if (!String(e.message).includes("404")) throw e; })]); }
   catch (e) { toast(e.message); }
   render();
@@ -370,6 +385,7 @@ document.addEventListener("input", (ev) => {   // typing must not re-render (kee
   const a = ev.target.closest("textarea[data-note]"); if (a) setQueue(a.dataset.note, { n: a.value });
 });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
-const IN_APK = location.hostname === "appassets.androidplatform.net";   // Android app: no service worker needed
+// Android app (live UI from Pages, or the bundled offline copy): no service worker needed.
+const IN_APK = location.hostname === "appassets.androidplatform.net" || navigator.userAgent.includes("IdeaScrapperApp/");
 if (!IN_APK && "serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 render(); refresh();
