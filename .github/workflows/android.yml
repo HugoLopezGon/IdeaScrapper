@@ -1,0 +1,32 @@
+# Compila el APK de Android y lo publica como Release.
+# Enlace fijo de descarga para el teléfono:
+#   https://github.com/HugoLopezGon/IdeaScrapper/releases/latest/download/IdeaScrapper.apk
+# El APK solo contiene la interfaz (HTML/JS): ningún dato ni secreto.
+name: android
+on:
+  push:
+    branches: [main]
+    paths: ["app/**", "android/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    if: github.repository_owner == 'HugoLopezGon'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: "17"}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: "8.10.2"}
+      - name: Build APK
+        run: gradle -p android assembleDebug --no-daemon
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk IdeaScrapper.apk
+          gh release create "app-${{ github.run_number }}" IdeaScrapper.apk \
+            --title "IdeaScrapper app #${{ github.run_number }}" --latest \
+            --notes "Descarga IdeaScrapper.apk desde el teléfono e instálala. Ver docs/APP.md."

@@ -25,6 +25,17 @@ Desde la app instalable (PWA) puedes:
 
 La app tiene una política CSP que solo le permite conectar con `api.github.com` y no guarda en caché las respuestas de la API.
 
+## Instalación en Android (APK, la forma fácil)
+
+1. En el teléfono, abre:
+   `https://github.com/HugoLopezGon/IdeaScrapper/releases/latest/download/IdeaScrapper.apk`
+2. Descarga el archivo y ábrelo. Si Android lo pide, permite **"Instalar apps desconocidas"** para Chrome. Si Play Protect avisa de que no conoce la app, pulsa **Instalar de todas formas**: es tu propia app, compilada en tu repo.
+3. Abre **IdeaScrapper** y en **Ajustes** pega el token `ideascrapper-app` → **Guardar**.
+
+El APK se recompila solo cada vez que cambia la app (workflow **android**). Al actualizar puede que Android pida desinstalar la versión anterior; en ese caso vuelve a pegar el token.
+
+La alternativa sin APK (PWA) está explicada abajo.
+
 ## Configuración (una vez)
 
 ### 1. Publicar la app

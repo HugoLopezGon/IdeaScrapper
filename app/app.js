@@ -298,5 +298,6 @@ document.addEventListener("change", (ev) => {
   localStorage.setItem("is_queue", JSON.stringify(S.queue)); toast(`${Object.keys(S.queue).length} valoraciones pendientes`);
 });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+const IN_APK = location.hostname === "appassets.androidplatform.net";   // Android app: no service worker needed
+if (!IN_APK && "serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 render(); refresh();
