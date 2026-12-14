@@ -9,6 +9,7 @@ import json
 import logging
 import random
 import statistics
+import uuid
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from typing import Any
@@ -34,7 +35,7 @@ LLM_PHASE_OF_STRATEGY = {"llm_divergent": "creative", "llm_discovery": "discover
 def run(cfg: dict[str, Any], *, offline: bool = False, llm_client: Any = None, store: Store | None = None) -> dict[str, Any]:
     store = store or Store(resolve(cfg, "db"))
     profile = load_profile(cfg)
-    run_id = datetime.now(timezone.utc).strftime("run_%Y%m%dT%H%M%S")
+    run_id = datetime.now(timezone.utc).strftime("run_%Y%m%dT%H%M%S") + "_" + uuid.uuid4().hex[:4]
     store.start_run(run_id)
     seed = cfg["ideation"].get("seed")
     rng = random.Random(seed)

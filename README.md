@@ -33,6 +33,10 @@ open site/index.html                               # dashboard (móvil primero)
 
 Credenciales de Claude: en local, `ant auth login` (o la variable `ANTHROPIC_API_KEY`); en GitHub Actions, el secret `ANTHROPIC_API_KEY` (nunca en el código). Sin credenciales todo funciona igual, solo que sin las estrategias de Claude.
 
+## App del teléfono
+
+App instalable (PWA) para ejecutar y detener IdeaScrapper, ver cómo aprende, valorar ideas y recibir notificaciones push. Configuración en [docs/APP.md](docs/APP.md).
+
 ## Qué recibes por oportunidad
 
 Cada informe (`reports/<run>/<idea>.md` y `portfolio.json`) incluye **puntuaciones independientes** — Commercial Value, Engineering Growth, Career Capital, Execution Risk, Novelty, Evidence Confidence — cada una marcada como 🟢 *observada* o 🟡 *estimada*, más: tecnologías, competencias que adquirirías, brecha de conocimientos, roadmap de aprendizaje con recursos gratuitos, experimento técnico inicial, arquitectura conceptual, ruta incremental, tiempos (aprendizaje, prototipo, MVP, validación, versión comercializable), coste del primer experimento y del MVP, reutilización de componentes, valor de portfolio y justificación de la complejidad.
@@ -57,7 +61,8 @@ Cinco categorías no excluyentes: **Quick Wins**, **Commercial Ventures**, **Eng
 - [docs/BUDGET.md](docs/BUDGET.md) — presupuesto operativo y asignación del razonamiento de Claude.
 - [docs/DECISIONS.md](docs/DECISIONS.md) — decisiones de diseño y alternativas descartadas.
 - [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) — supuestos sobre la especificación original.
-- [docs/OPERATIONS.md](docs/OPERATIONS.md) — ejecución autónoma, secretos y publicación.
+- [docs/OPERATIONS.md](docs/OPERATIONS.md) — ejecución autónoma, secretos y datos privados.
+- [docs/APP.md](docs/APP.md) — app del teléfono: ejecutar/detener, KPIs de aprendizaje, valoraciones y notificaciones.
 
 ## Tests
 

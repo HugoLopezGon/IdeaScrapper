@@ -1,0 +1,73 @@
+# App del teléfono
+
+Desde la app instalable (PWA) puedes:
+
+- **Ejecutar** IdeaScrapper y **detenerlo** mientras corre, viendo cada paso en directo.
+- Ver los **KPIs de aprendizaje**:
+  - calidad frente al azar;
+  - novedad (alerta de deriva conservadora);
+  - diversidad;
+  - gasto frente al tope;
+  - qué estrategias funcionan;
+  - cómo se reparte el presupuesto de Claude;
+  - qué ha aprendido de tus valoraciones.
+- Revisar el **portfolio**, abrir cada informe y **valorar** las ideas. Las valoraciones se envían juntas y alimentan el Continuous Learning Engine.
+- Recibir **notificaciones push** al terminar, fallar o detenerse cada ejecución.
+
+## Privacidad
+
+| Pieza | Dónde | Qué contiene |
+|---|---|---|
+| App (HTML/JS) | GitHub Pages, pública | solo código, ningún dato |
+| Tus datos | repo privado `IdeaScrapper-data` | los lee la app directamente desde tu teléfono |
+| Token de la app | almacenamiento local de tu teléfono | nunca sale del dispositivo salvo hacia `api.github.com` |
+| Notificación push | ntfy | solo cifras agregadas (nº de ideas, gasto), nunca títulos ni contenido |
+
+La app tiene una política CSP que solo le permite conectar con `api.github.com` y no guarda en caché las respuestas de la API.
+
+## Configuración (una vez)
+
+### 1. Publicar la app
+En el repo **IdeaScrapper** ve a Settings → Pages → *Build and deployment* → Source: **GitHub Actions**. Después, en Actions → **app** → *Run workflow*. Unos segundos más tarde estará en:
+
+```
+https://hugolopezgon.github.io/IdeaScrapper/
+```
+
+### 2. Token para la app
+Es distinto del de los datos, con el mínimo de permisos. Ve a Settings (cuenta) → Developer settings → Fine-grained tokens → *Generate new token*:
+
+- **Nombre:** `ideascrapper-app`
+- **Repository access:** *Only select repositories* → `IdeaScrapper` **y** `IdeaScrapper-data`
+- **Permisos:**
+  - **Actions: Read and write**, para ejecutar, detener y enviar valoraciones;
+  - **Contents: Read-only**, para leer KPIs e informes.
+
+  Nada más. Con este token nadie puede modificar tu código ni tus datos directamente.
+
+### 3. Instalar en el teléfono
+1. Abre la URL en Chrome (Android) o Safari (iPhone).
+2. Usa el menú → **Añadir a pantalla de inicio**.
+3. Abre la app, ve a **Ajustes**, pega el token y pulsa **Guardar**.
+
+### 4. Notificaciones push (ntfy, gratis)
+1. Instala la app **ntfy** (Google Play / App Store).
+2. Inventa un nombre de tema largo y difícil de adivinar, por ejemplo `ideascrapper-k3v9x2m7q8`. Funciona como una contraseña.
+3. En ntfy pulsa **+** y suscríbete a ese tema.
+4. En el repo **IdeaScrapper** ve a Settings → Secrets and variables → Actions:
+   - Secret `NTFY_TOPIC` = el nombre del tema;
+   - Variable `APP_URL` = `https://hugolopezgon.github.io/IdeaScrapper/`. Al tocar la notificación se abrirá la app.
+
+Con la app abierta también recibes una notificación local al terminar cada ejecución. Actívala en Ajustes.
+
+## Cómo fluye todo
+
+```
+Teléfono (app) ──POST dispatch/cancel──▶ GitHub Actions (repo público)
+       ▲                                     │ ejecuta con ANTHROPIC_API_KEY (secret)
+       │ GET kpis.json / informes            ▼
+       └──────────── repo privado ◀── guarda estado, informes y kpis.json
+ntfy ◀── notificación con cifras agregadas ──┘
+```
+
+Las valoraciones viajan como entrada del workflow (`mode=feedback`). Solo contienen identificadores de idea y el tipo de resultado, que se validan antes de aplicarse. Nunca incluyen texto libre: en un repo público las entradas del workflow son visibles.

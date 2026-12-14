@@ -1,20 +1,32 @@
-# Ejecución autónoma semanal con el código PÚBLICO y los datos PRIVADOS.
+# Ejecución autónoma con el código PÚBLICO y los datos PRIVADOS.
 #
-# Configuración (una sola vez, ver docs/OPERATIONS.md):
-#   secrets.ANTHROPIC_API_KEY  → clave de Claude (cifrada por GitHub; nunca visible en el repo, los logs ni los forks)
-#   secrets.STATE_REPO_TOKEN   → token fine-grained con permiso Contents: read/write SOLO sobre el repo privado de datos
+# Configuración (una sola vez, ver docs/OPERATIONS.md y docs/APP.md):
+#   secrets.ANTHROPIC_API_KEY  → clave de Claude (cifrada; nunca visible en el repo, los logs ni los forks)
+#   secrets.STATE_REPO_TOKEN   → token fine-grained, Contents: read/write SOLO sobre el repo privado de datos
+#   secrets.NTFY_TOPIC         → (opcional) nombre secreto de tu tema de ntfy para notificaciones push
 #   vars.STATE_REPO            → repo privado de datos, p. ej. HugoLopezGon/IdeaScrapper-data
+#   vars.APP_URL               → (opcional) URL de la app, para abrirla al tocar la notificación
 #
 # Seguridad:
-# - Solo se dispara por cron o manualmente (workflow_dispatch): nadie externo puede lanzarlo.
-#   NUNCA añadas `pull_request_target` aquí: expondría los secrets a PRs de desconocidos.
-# - Nada de ideas, informes ni dashboard se escribe en este repo público, ni en artefactos (también serían públicos).
-# - Los logs solo contienen cifras agregadas.
+# - Solo se dispara por cron o manualmente (web o app del teléfono). Nunca en forks.
+#   NUNCA añadas `pull_request_target`: expondría los secrets a PRs de desconocidos.
+# - Nada de ideas, informes ni dashboard se escribe en este repo público ni en artefactos.
+# - Logs y notificaciones solo contienen cifras agregadas.
 name: ideascrapper-run
 on:
   schedule:
     - cron: "17 5 * * 1"   # lunes 05:17 UTC
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "run = ciclo completo · feedback = solo aplicar valoraciones"
+        type: choice
+        options: [run, feedback]
+        default: run
+      feedback:
+        description: "Valoraciones 'idea_id:outcome,…' (las envía la app)"
+        type: string
+        default: ""
 permissions:
   contents: read
 concurrency: {group: ideascrapper-run, cancel-in-progress: false}
@@ -22,8 +34,11 @@ jobs:
   run:
     if: github.repository_owner == 'HugoLopezGon'   # los forks no ejecutan nada
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       STATE_REPO: ${{ vars.STATE_REPO }}
+      MODE: ${{ inputs.mode || 'run' }}
+      IDEASCRAPPER_SUMMARY_FILE: /tmp/summary.txt
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -46,7 +61,13 @@ jobs:
           ln -s "$PWD/_state/data" data
           ln -s "$PWD/_state/reports" reports
           ln -s "$PWD/_state/site" site
+      - name: Apply feedback from the phone
+        if: env.MODE == 'feedback'
+        env:
+          FEEDBACK: ${{ inputs.feedback }}
+        run: python -m ideascrapper apply-feedback "$FEEDBACK"
       - name: Run Double Diamond cycle
+        if: env.MODE == 'run'
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: python -m ideascrapper run
@@ -56,5 +77,19 @@ jobs:
           git config user.name "ideascrapper-bot"
           git config user.email "ideascrapper-bot@users.noreply.github.com"
           git add -A
-          git commit -qm "run $(date -u +%FT%TZ)" || echo "nothing to commit"
+          git commit -qm "$MODE $(date -u +%FT%TZ)" || echo "nothing to commit"
           git push -q
+      - name: Notify phone
+        if: always() && env.MODE == 'run'
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          APP_URL: ${{ vars.APP_URL }}
+          STATUS: ${{ job.status }}
+        run: |
+          [ -z "$NTFY_TOPIC" ] && exit 0
+          case "$STATUS" in
+            success)   TITLE="IdeaScrapper: nuevas oportunidades"; TAGS="bulb"; MSG="$(cat /tmp/summary.txt 2>/dev/null || echo 'Ejecución completada')";;
+            cancelled) TITLE="IdeaScrapper: ejecución detenida"; TAGS="stop_sign"; MSG="Cancelada desde la app o GitHub";;
+            *)         TITLE="IdeaScrapper: la ejecución falló"; TAGS="warning"; MSG="Abre la app para ver el estado";;
+          esac
+          curl -s -o /dev/null -H "Title: $TITLE" -H "Tags: $TAGS" ${APP_URL:+-H "Click: $APP_URL"} -d "$MSG" "https://ntfy.sh/$NTFY_TOPIC"

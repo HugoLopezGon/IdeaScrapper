@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://api.github.com; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#191919">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>IdeaScrapper</title>
+<style>
+:root{--bg:#f9f9f9;--surface:#fff;--ink:#191919;--ink2:#666;--grid:#e6e6e6;--s1:#257de0;--s2:#f47230;
+--good:#0aac23;--warn:#fbb315;--crit:#dc3c3d;--c0:#257de0;--c1:#f47230;--c2:#00b894;--c3:#f2a600;--c4:#ee7fac}
+@media (prefers-color-scheme:dark){:root{--bg:#0b0b0b;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#383838;
+--s1:#338ced;--s2:#e76624;--c0:#338ced;--c1:#e76624;--c2:#00a888;--c3:#d28e05;--c4:#e24d8b}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:76px}
+header{position:sticky;top:0;z-index:2;background:var(--bg);padding:calc(10px + env(safe-area-inset-top)) 14px 8px;display:flex;align-items:center;gap:8px}
+header h1{font-size:1.15rem;margin:0;flex:1}
+main{padding:0 12px;max-width:760px;margin:auto}
+.card{background:var(--surface);border-radius:14px;padding:14px;margin:10px 0;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.row{display:flex;gap:8px;align-items:center}.grow{flex:1}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile .k{color:var(--ink2);font-size:.8rem}.tile .v{font-size:1.45rem;font-weight:650}.tile .d{font-size:.78rem;color:var(--ink2)}
+.up{color:var(--good)}.down{color:var(--crit)}
+button{font:inherit;border:0;border-radius:12px;padding:12px 14px;font-weight:600;cursor:pointer;background:var(--grid);color:var(--ink)}
+button.primary{background:var(--s1);color:#fff}button.danger{background:var(--crit);color:#fff}
+button:disabled{opacity:.5}
+.big{width:100%;font-size:1.05rem;padding:15px}
+.muted{color:var(--ink2);font-size:.85rem}
+.status{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--ink2)}
+.dot.run{background:var(--warn);animation:p 1.2s infinite}.dot.ok{background:var(--good)}.dot.ko{background:var(--crit)}
+@keyframes p{50%{opacity:.35}}
+.steps{list-style:none;padding:0;margin:8px 0 0;font-size:.85rem}.steps li{padding:3px 0}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--surface);border-top:1px solid var(--grid);padding-bottom:env(safe-area-inset-bottom);z-index:3}
+nav button{flex:1;background:none;border-radius:0;padding:10px 0 12px;font-size:.75rem;color:var(--ink2);font-weight:500}
+nav button b{display:block;font-size:1.25rem;line-height:1.2}
+nav button.on{color:var(--s1)}
+.chip{display:inline-block;padding:1px 8px;border-radius:99px;font-size:.72rem;margin:2px 4px 2px 0;color:#fff}
+.bars{display:grid;grid-template-columns:96px 1fr 30px;gap:3px 8px;align-items:center;font-size:.78rem;margin-top:8px}
+.bar{height:8px;background:var(--grid);border-radius:4px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--ink2);border-radius:0 4px 4px 0}
+.bar.risk>i{background:var(--warn)}.est{opacity:.55}
+select,input{font:inherit;width:100%;padding:10px;border-radius:10px;border:1px solid var(--grid);background:var(--bg);color:var(--ink)}
+label{display:block;font-size:.82rem;color:var(--ink2);margin:10px 0 4px}
+svg text{fill:var(--ink2);font-size:10px}
+.chart{width:100%;height:auto;display:block}
+table{width:100%;border-collapse:collapse;font-size:.8rem}th,td{text-align:left;padding:4px 5px;border-bottom:1px solid var(--grid)}
+details summary{cursor:pointer;color:var(--ink2);font-size:.82rem;margin-top:6px}
+.legend{font-size:.78rem;color:var(--ink2);margin:4px 0}.legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin:0 4px 0 0;border-radius:2px}
+.alert{border-left:4px solid var(--crit)}.ok{border-left:4px solid var(--good)}
+.report h1{font-size:1.15rem}.report h2{font-size:1rem;margin-top:1.2em}.report table{font-size:.78rem}.report{overflow-x:auto}
+.toast{position:fixed;left:12px;right:12px;bottom:84px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:12px;z-index:5;display:none}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<header><h1>💡 IdeaScrapper</h1><button id="refresh" aria-label="Actualizar">⟳</button></header>
+<main id="view"></main>
+<div class="toast" id="toast" role="status"></div>
+<nav>
+  <button data-tab="home" class="on"><b>▶</b>Control</button>
+  <button data-tab="learn"><b>📈</b>Aprendizaje</button>
+  <button data-tab="ideas"><b>💡</b>Ideas</button>
+  <button data-tab="settings"><b>⚙</b>Ajustes</button>
+</nav>
+<script src="app.js"></script>
+</body>
+</html>

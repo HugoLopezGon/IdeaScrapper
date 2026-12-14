@@ -4,11 +4,14 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
+import re
 import sys
 
 from .budget import BudgetGuard
 from .config import load_config, resolve
 from .dashboard import build, build_markdown
+from .kpis import summary_line, write_kpis
 from .learning import LearningEngine
 from .models import Outcome
 from .storage import Store
@@ -30,6 +33,8 @@ def main(argv: list[str] | None = None) -> int:
     f.add_argument("outcome", choices=[o.value for o in Outcome])
     f.add_argument("--note", default="")
     sub.add_parser("portfolio", help="list current portfolio")
+    fb = sub.add_parser("apply-feedback", help="batch feedback 'idea_id:outcome,idea_id:outcome' (sent from the phone app)")
+    fb.add_argument("batch")
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO if a.verbose else logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
 
@@ -46,7 +51,11 @@ def main(argv: list[str] | None = None) -> int:
         res = run(cfg, offline=a.offline, store=store)
         build(store, cfg, resolve(cfg, "site"))
         build_markdown(store, cfg, resolve(cfg, "reports") / "README.md")
+        write_kpis(store, cfg, resolve(cfg, "site") / "kpis.json")
         m = res["metrics"]
+        if os.environ.get("IDEASCRAPPER_SUMMARY_FILE"):
+            with open(os.environ["IDEASCRAPPER_SUMMARY_FILE"], "w", encoding="utf-8") as fh:
+                fh.write(summary_line(m))
         print(f"{res['run_id']}: {m['ideas_generated']} ideas, portfolio {m['portfolio_size']}, "
               f"Claude calls {m['llm_calls']}, month spend {m['budget']['spent_eur']:.3f} €")
         for alert in m["health"]["alerts"]:
@@ -54,6 +63,7 @@ def main(argv: list[str] | None = None) -> int:
         # Only aggregate numbers here: in a public repo, CI logs are public. Idea content stays in reports/.
     elif a.cmd == "dashboard":
         print(build(store, cfg, resolve(cfg, "site")))
+        write_kpis(store, cfg, resolve(cfg, "site") / "kpis.json")
     elif a.cmd == "status":
         runs = store.runs()
         print(json.dumps({"budget": BudgetGuard(store, cfg).summary(),
@@ -64,6 +74,22 @@ def main(argv: list[str] | None = None) -> int:
         ideas = {i.id: i for i in store.ideas()}
         for p in store.portfolio():
             print(f"{p['idea_id']}  [{', '.join(p['categories'])}]  {ideas[p['idea_id']].title}")
+    elif a.cmd == "apply-feedback":
+        engine = LearningEngine(store, cfg)
+        valid = {o.value for o in Outcome}
+        applied = 0
+        for item in filter(None, (x.strip() for x in a.batch.split(","))):
+            m_ = re.fullmatch(r"(idea_[0-9a-f]{12}):([a-z_]+)", item)
+            if not m_ or m_.group(2) not in valid:
+                print(f"skip malformed item #{applied + 1}")
+                continue
+            try:
+                engine.record(m_.group(1), Outcome(m_.group(2)), source="phone")
+                applied += 1
+            except KeyError:
+                print("skip unknown idea")
+        write_kpis(store, cfg, resolve(cfg, "site") / "kpis.json")
+        print(f"feedback applied: {applied}")
     return 0
 
 
