@@ -1,0 +1,18 @@
+[project]
+name = "ideascrapper"
+version = "2.0.0"
+description = "Hybrid opportunity discovery engine: commercial value + engineering growth"
+requires-python = ">=3.10"
+dependencies = ["PyYAML>=6.0", "anthropic>=0.75"]
+
+[project.scripts]
+ideascrapper = "ideascrapper.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["ideascrapper*"]
+
+[tool.setuptools.package-data]
+ideascrapper = ["sources/fixtures.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

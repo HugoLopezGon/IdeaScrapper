@@ -1,0 +1,70 @@
+"""Command line: python -m ideascrapper <command>"""
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import sys
+
+from .budget import BudgetGuard
+from .config import load_config, resolve
+from .dashboard import build
+from .learning import LearningEngine
+from .models import Outcome
+from .storage import Store
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="ideascrapper", description="Hybrid opportunity discovery engine")
+    ap.add_argument("--config", help="YAML overriding config/default.yaml")
+    ap.add_argument("-v", "--verbose", action="store_true")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    r = sub.add_parser("run", help="full Double Diamond cycle")
+    r.add_argument("--offline", action="store_true", help="fixtures only, no network sources")
+    r.add_argument("--no-llm", action="store_true", help="disable Claude for this run")
+    r.add_argument("--seed", type=int)
+    sub.add_parser("dashboard", help="rebuild the static dashboard")
+    sub.add_parser("status", help="budget, last run and health")
+    f = sub.add_parser("feedback", help="record an outcome for an idea")
+    f.add_argument("idea_id")
+    f.add_argument("outcome", choices=[o.value for o in Outcome])
+    f.add_argument("--note", default="")
+    sub.add_parser("portfolio", help="list current portfolio")
+    a = ap.parse_args(argv)
+    logging.basicConfig(level=logging.INFO if a.verbose else logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
+
+    overrides: dict = {}
+    if getattr(a, "no_llm", False):
+        overrides["claude"] = {"enabled": False}
+    if getattr(a, "seed", None) is not None:
+        overrides["ideation"] = {"seed": a.seed}
+    cfg = load_config(a.config, overrides)
+    store = Store(resolve(cfg, "db"))
+
+    if a.cmd == "run":
+        from .pipeline import run
+        res = run(cfg, offline=a.offline, store=store)
+        build(store, cfg, resolve(cfg, "site"))
+        m = res["metrics"]
+        print(f"{res['run_id']}: {m['ideas_generated']} ideas, portfolio {m['portfolio_size']}, "
+              f"Claude calls {m['llm_calls']}, month spend {m['budget']['spent_eur']:.3f} €")
+        for alert in m["health"]["alerts"]:
+            print("ALERT:", alert)
+        print("reports:", res["reports_dir"])
+    elif a.cmd == "dashboard":
+        print(build(store, cfg, resolve(cfg, "site")))
+    elif a.cmd == "status":
+        runs = store.runs()
+        print(json.dumps({"budget": BudgetGuard(store, cfg).summary(),
+                          "last_run": runs[-1]["metrics"] if runs else None}, indent=1, ensure_ascii=False, default=str))
+    elif a.cmd == "feedback":
+        print(json.dumps(LearningEngine(store, cfg).record(a.idea_id, Outcome(a.outcome), a.note), indent=1, ensure_ascii=False))
+    elif a.cmd == "portfolio":
+        ideas = {i.id: i for i in store.ideas()}
+        for p in store.portfolio():
+            print(f"{p['idea_id']}  [{', '.join(p['categories'])}]  {ideas[p['idea_id']].title}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

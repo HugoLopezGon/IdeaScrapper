@@ -1,0 +1,56 @@
+# Ejecución autónoma semanal (coste de infraestructura: 0 €).
+# - Estado (SQLite + informes) persiste en la rama `state`.
+# - Claude se usa solo si existe el secret ANTHROPIC_API_KEY; el gasto lo limita BudgetGuard (< 10 €/mes).
+# - El dashboard se publica en GitHub Pages solo si la variable de repo PUBLISH_DASHBOARD == 'true'
+#   (OJO: en un repo público, el dashboard y la rama `state` son públicos).
+name: ideascrapper-run
+on:
+  schedule:
+    - cron: "17 5 * * 1"   # lunes 05:17 UTC
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency: {group: ideascrapper-run, cancel-in-progress: false}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements.txt
+      - name: Restore state
+        run: |
+          if git ls-remote --exit-code --heads origin state >/dev/null; then
+            git fetch --depth 1 origin state
+            git checkout origin/state -- data reports 2>/dev/null || true
+          fi
+      - name: Run Double Diamond cycle
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python -m ideascrapper -v run
+      - name: Persist state
+        run: |
+          git config user.name "ideascrapper-bot"
+          git config user.email "ideascrapper-bot@users.noreply.github.com"
+          mkdir -p /tmp/state && cp -r data reports /tmp/state/ && cp -r site /tmp/site
+          git checkout --orphan state-tmp
+          git rm -rf --cached . >/dev/null
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -r /tmp/state/* .
+          git add data reports
+          git commit -qm "state: $(date -u +%FT%TZ)"
+          git push -f origin state-tmp:state
+      - if: vars.PUBLISH_DASHBOARD == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with: {path: /tmp/site}
+  deploy-dashboard:
+    if: vars.PUBLISH_DASHBOARD == 'true'
+    needs: run
+    runs-on: ubuntu-latest
+    environment: {name: github-pages, url: "${{ steps.deployment.outputs.page_url }}"}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

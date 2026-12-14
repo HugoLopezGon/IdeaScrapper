@@ -1,0 +1,92 @@
+# IdeaScrapper — configuración por defecto.
+# Todo lo que aparece aquí es ajustable sin tocar código.
+
+budget:
+  # Presupuesto operativo TOTAL de IdeaScrapper (Claude + infraestructura). Límite duro.
+  monthly_cap_eur: 10.0
+  # Reserva para infraestructura no-LLM (hosting, dominio…). GitHub Actions/Pages = 0 €.
+  infra_reserve_eur: 0.0
+  usd_to_eur: 0.93
+  # Presupuesto máximo para construir y validar cada MVP (no es coste operativo del agente).
+  mvp_cap_eur: 50.0
+  # Fracción del presupuesto mensual que una sola ejecución puede consumir.
+  max_run_fraction: 0.30
+
+claude:
+  enabled: true                 # se desactiva solo si no hay credenciales
+  # Modelo por fase: configurable. Por defecto el modelo más capaz de la familia actual;
+  # cambia a claude-sonnet-5-5 / claude-haiku-5-5 si quieres más llamadas por euro.
+  models:
+    discovery: claude-opus-5-5     # conexiones no evidentes
+    creative: claude-opus-5-5      # divergencia "Yes, and…"
+    critical: claude-opus-5-5      # evaluación crítica
+    convergence: claude-opus-5-5   # propuesta coherente
+    alternatives: claude-opus-5-5  # hipótesis alternativas
+  effort:
+    discovery: medium
+    creative: medium
+    critical: high
+    convergence: medium
+    alternatives: low
+  max_output_tokens: 6000
+
+# Distribución inicial del presupuesto de razonamiento (§4). Se adapta al valor observado
+# de cada fase, pero ninguna baja de su suelo protegido.
+reasoning_allocation:
+  initial:
+    discovery: 0.20
+    creative: 0.30
+    critical: 0.20
+    convergence: 0.20
+    alternatives: 0.10
+  floor: 0.08
+  learning_rate: 0.15
+
+ideation:
+  ideas_per_run: 60
+  # Exploración mínima protegida: cada estrategia recibe al menos esta fracción del cupo.
+  min_strategy_share: 0.06
+  # Fracción del cupo reservada a exploración pura (estrategias poco probadas, novelty).
+  exploration_share: 0.20
+  yes_and_depth: 2
+  evolutionary:
+    population: 24
+    generations: 3
+    mutation_rate: 0.35
+  rejected_sample_rate: 0.15     # fracción de ideas rechazadas que vuelven a la recombinación
+  seed: null                     # null = estocástico; fija un entero para reproducibilidad
+
+selection:
+  portfolio_size: 15
+  # Ninguna categoría puede ocupar más de esta fracción del portfolio.
+  max_category_share: 0.40
+  # Ningún sector puede ocupar más de esta fracción del portfolio.
+  max_sector_share: 0.35
+  # Slots reservados a ideas de alta novedad aunque no estén en la frontera de Pareto.
+  protected_novelty_slots: 2
+  # Slots reservados a ideas con Engineering Growth extraordinario (§6).
+  protected_growth_slots: 2
+  map_elites:
+    enabled: auto                # auto = solo si supera al baseline en diversidad (ver docs)
+    complexity_bins: 4
+
+learning:
+  # El learning engine solo ajusta SELECCIÓN; la generación tiene su propia política.
+  selection_learning_rate: 0.10
+  generation_prior_decay: 0.0    # 0 = las familias rechazadas nunca pierden su cuota mínima
+  reassess_after_days: 45
+  degradation_alert:
+    novelty_drop: 0.15           # caída relativa de novedad media que dispara alerta
+    acceptance_rise: 0.10
+
+sources:
+  hackernews: {enabled: true, queries: ["is there a tool", "I wish there was", "ask hn: how do you", "we built an internal tool", "spreadsheet hell"], hits_per_query: 20}
+  reddit: {enabled: true, subreddits: ["SaaS", "smallbusiness", "Entrepreneur", "sysadmin", "dataengineering", "MachineLearning", "freelance", "accounting"], limit: 25}
+  github_issues: {enabled: true, queries: ["feature request integration", "is there a way to automate"], per_page: 20}
+  fixtures: {enabled: true}      # siempre disponible: permite funcionar sin red
+
+paths:
+  db: data/ideascrapper.sqlite
+  reports: reports
+  site: site
+  founder_profile: config/founder_profile.yaml

@@ -1,0 +1,182 @@
+[
+ {
+  "source": "fixture",
+  "title": "Is there a tool to reconcile Stripe payouts with bank statements?",
+  "body": "Every month I spend hours manually matching Stripe payouts to bank lines in a spreadsheet. Would pay for something that does it.",
+  "url": "fixture://0",
+  "score": 140,
+  "comments": 60,
+  "created_at": "2026-12-01T00:00:00+00:00"
+ },
+ {
+  "source": "fixture",
+  "title": "How do you handle GDPR data subject requests as a 5-person SaaS?",
+  "body": "We get a few DSARs a month and it's a nightmare to find all the data across tools. Is there a way to automate this?",
+  "url": "fixture://1",
+  "score": 95,
+  "comments": 41,
+  "created_at": "2026-12-01T00:00:00+00:00"
+ },
+ {
+  "source": "fixture",
+  "title": "Clinic scheduling keeps breaking with no-shows",
+  "body": "Our physiotherapy clinic loses 15% of slots to no-shows. Tedious to call patients manually. Looking for a tool that predicts and overbooks smartly.",
+  "url": "fixture://2",
+  "score": 60,
+  "comments": 33,
+  "created_at": "2026-12-01T00:00:00+00:00"
+ },
+ {
+  "source": "fixture",
+  "title": "I wish there was a way to search all our internal docs and Slack",
+  "body": "Onboarding new engineers is painful; knowledge is scattered across Notion, Slack and Google Drive.",
+  "url": "fixture://3",
+  "score": 210,
+  "comments": 120,
+  "created_at": "2026-12-01T00:00:00+00:00"
+ },
+ {
+  "source": "fixture",
+  "title": "Contract review for freelancers",
+  "body": "As a freelancer I sign client contracts I barely understand. Lawyers are expensive. Is there any tool that flags risky clauses?",
+  "url": "fixture://4",
+  "score": 80,
+  "comments": 52,
+  "created_at": "2026-12-01T00:00:00+00:00"
+ },
+ {
+  "source": "fixture",
+  "title": "Spreadsheet hell in our warehouse",
+  "body": "We track inventory in 6 spreadsheets, copy-paste between them, error-prone. Small business, can't afford an ERP.",
+  "url": "fixture://5",
+  "score": 45,
+  "comments": 22,
+  "created_at": "2026-12-01T00:00:00+00:00"
+ },
+ {
+  "source": "fixture",
+  "title": "Our LLM app has no evals and keeps regressing",
+  "body": "Every prompt change breaks something. How do you manage regression testing of LLM features?",
+  "url": "fixture://6",
+  "score": 175,
+  "comments": 88,
+  "created_at": "2026-12-01T00:00:00+00:00"
+ },
+ {
+  "source": "fixture",
+  "title": "Grant applications take forever",
+  "body": "Our nonprofit spends weeks per grant application reusing the same answers. Would pay for something that drafts from our past applications.",
+  "url": "fixture://7",
+  "score": 38,
+  "comments": 19,
+  "created_at": "2026-12-01T00:00:00+00:00"
+ },
+ {
+  "source": "fixture",
+  "title": "Route planning for a small delivery fleet",
+  "body": "We have 8 vans, planning routes manually every morning takes 2 hours. Commercial tools are expensive per vehicle per month.",
+  "url": "fixture://8",
+  "score": 52,
+  "comments": 30,
+  "created_at": "2026-12-01T00:00:00+00:00"
+ },
+ {
+  "source": "fixture",
+  "title": "Predictive maintenance for small factories",
+  "body": "We have old CNC machines without sensors. Breakdowns cost us thousands. Is there any cheap way to predict failures?",
+  "url": "fixture://9",
+  "score": 66,
+  "comments": 27,
+  "created_at": "2026-12-01T00:00:00+00:00"
+ },
+ {
+  "source": "fixture",
+  "title": "Customer support tickets triage",
+  "body": "Helpdesk gets 400 tickets/day, half are the same 20 questions. Struggling to route the rest to the right person.",
+  "url": "fixture://10",
+  "score": 120,
+  "comments": 64,
+  "created_at": "2026-12-01T00:00:00+00:00"
+ },
+ {
+  "source": "fixture",
+  "title": "Farm irrigation decisions",
+  "body": "Deciding when to irrigate is guesswork; weather apps are generic. Would love a tool combining soil sensors and forecasts.",
+  "url": "fixture://11",
+  "score": 30,
+  "comments": 12,
+  "created_at": "2026-12-01T00:00:00+00:00"
+ },
+ {
+  "source": "fixture",
+  "title": "Tenant maintenance requests are chaos",
+  "body": "Landlord with 40 units. Requests come by WhatsApp, email, calls. Nothing is tracked.",
+  "url": "fixture://12",
+  "score": 48,
+  "comments": 25,
+  "created_at": "2026-12-01T00:00:00+00:00"
+ },
+ {
+  "source": "fixture",
+  "title": "Freelance proposal writing",
+  "body": "I spend hours writing proposals that get ignored. Pricing my work is a struggle.",
+  "url": "fixture://13",
+  "score": 70,
+  "comments": 44,
+  "created_at": "2026-12-01T00:00:00+00:00"
+ },
+ {
+  "source": "fixture",
+  "title": "Data quality checks on our dbt models",
+  "body": "Our dashboards show wrong numbers and nobody notices for days. Frustrating. How do you handle data quality?",
+  "url": "fixture://14",
+  "score": 130,
+  "comments": 57,
+  "created_at": "2026-12-01T00:00:00+00:00"
+ },
+ {
+  "source": "fixture",
+  "title": "Energy bills for small offices",
+  "body": "Electricity bills doubled; we don't know which equipment consumes what. Any affordable monitoring?",
+  "url": "fixture://15",
+  "score": 41,
+  "comments": 18,
+  "created_at": "2026-12-01T00:00:00+00:00"
+ },
+ {
+  "source": "fixture",
+  "title": "Teachers grading open answers",
+  "body": "Grading 150 essays per week is a nightmare; I'd pay for help giving feedback consistently.",
+  "url": "fixture://16",
+  "score": 90,
+  "comments": 61,
+  "created_at": "2026-12-01T00:00:00+00:00"
+ },
+ {
+  "source": "fixture",
+  "title": "Shopify returns are a time sink",
+  "body": "Processing returns manually, checking photos of damaged products, refunding. Takes forever.",
+  "url": "fixture://17",
+  "score": 58,
+  "comments": 29,
+  "created_at": "2026-12-01T00:00:00+00:00"
+ },
+ {
+  "source": "fixture",
+  "title": "Recruiting: screening hundreds of CVs",
+  "body": "Hiring a single role means reading 300 CVs. Existing ATS keyword matching is bad.",
+  "url": "fixture://18",
+  "score": 77,
+  "comments": 49,
+  "created_at": "2026-12-01T00:00:00+00:00"
+ },
+ {
+  "source": "fixture",
+  "title": "Internal APIs for our legacy ERP",
+  "body": "Our ERP has no API; we copy paste orders between systems. Is there a way to expose it to our other tools?",
+  "url": "fixture://19",
+  "score": 63,
+  "comments": 31,
+  "created_at": "2026-12-01T00:00:00+00:00"
+ }
+]

@@ -1,0 +1,35 @@
+# Decisiones de diseño
+
+Cada decisión indica la alternativa más simple considerada, siguiendo el principio de no añadir complejidad solo por sofisticación.
+
+### D1. Similitud semántica con *hashing* de palabras y bigramas, no embeddings
+- **Por qué**: coste 0 €, sin dependencias, determinista; suficiente para novedad y diversidad relativas.
+- **Cuándo cambiar**: si la revisión manual muestra casi-duplicados que no se detectan o diversidad mal medida. Los embeddings exigirían un proveedor extra o un modelo local; hoy no hay evidencia de que mejoren la selección.
+
+### D2. Pareto + reglas de portfolio en lugar de una puntuación ponderada
+- **Por qué**: §6 prohíbe que un agregado oculte retornos formativos extraordinarios. Con cinco objetivos el frente es grande, así que dentro de él se ordena primero por número de objetivos en los que una idea destaca y después por *crowding*.
+- **Alternativa simple**: suma ponderada. Se descartó porque aplana a los especialistas.
+
+### D3. MAP-Elites en modo `auto`
+- **Por qué**: §9 pide usarlo solo si aporta. Cada ejecución construye ambas carteras (con y sin élites) y usa MAP-Elites solo si gana diversidad sin perder más del 5 % de calidad. El resultado se registra en `metrics.map_elites` como evidencia acumulada.
+- **Coste**: despreciable (sin llamadas a Claude).
+
+### D4. Bandit con suelo y exploración para la política de generación
+- **Por qué**: más sencillo que un algoritmo evolutivo de estrategias y suficiente para repartir cuotas. El suelo garantiza la exploración mínima protegida.
+- **Recompensa**: portfolio + Pareto + novedad, nunca la aceptación de Claude.
+
+### D5. Claude como generador, con salidas estructuradas
+- **Por qué**: §4 exige que participe en la divergencia. Las salidas con JSON Schema eliminan el parsing frágil; el *fallback* en servidor evita perder una ejecución por un rechazo.
+- **Seguridad de presupuesto**: estimación de peor caso antes de cada llamada.
+
+### D6. Estrategias inventadas por Claude (*recipes*)
+- **Por qué**: «descubrimiento de nuevas estrategias de generación» sin escribir código nuevo. Se guardan las seis más recientes y compiten por cuota con la misma recompensa que las demás.
+
+### D7. SQLite + rama `state` en lugar de una base de datos alojada
+- **Por qué**: 0 €, portable, inspeccionable. La ejecución en GitHub Actions restaura y guarda el estado en una rama aparte para no ensuciar `main`.
+
+### D8. Fixtures nunca cuentan como evidencia
+- **Por qué**: §10 exige separar lo observado de lo estimado. Las 20 señales de ejemplo permiten ejecutar sin red, pero su `source="fixture"` las excluye de Evidence Confidence y de la base «observada».
+
+### D9. Sin heurísticas de pre-filtro en la divergencia
+- **Por qué**: §5. La única poda en *Develop* es la de casi-duplicados exactos. Todo lo demás ocurre en la convergencia y queda registrado en las notas del informe.

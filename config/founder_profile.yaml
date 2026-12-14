@@ -1,0 +1,30 @@
+# Perfil del fundador. Es un PUNTO DE PARTIDA, no una frontera (§2).
+# Se usa para calcular la brecha de conocimientos y el potencial formativo,
+# nunca para descartar oportunidades.
+#
+# EDITA esta lista con tus competencias reales (nivel 0-5).
+
+current_skills:
+  python: 3
+  sql: 3
+  git: 3
+  rest_apis: 3
+  html_css: 2
+  javascript: 2
+  llm_prompting: 2
+  data_analysis: 2
+
+career_targets:
+  - forward_deployed_engineer
+  - ai_engineer
+  - applied_ai_engineer
+
+# Horas semanales disponibles para construir y aprender.
+weekly_hours: 12
+
+# Preferencias personales: modelo separado del de selección (§9). Pesos 0-2, 1 = neutro.
+preferences:
+  sectors: {}          # p. ej. {health: 1.2, legal: 0.8}
+  technologies: {}     # p. ej. {knowledge_graphs: 1.3}
+  # Tolerancia al riesgo de ejecución: TÚ decides la dificultad que asumes (§11).
+  risk_tolerance: 0.7  # 0 = conservador, 1 = máximo riesgo aceptado
