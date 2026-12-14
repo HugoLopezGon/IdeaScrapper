@@ -36,24 +36,46 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      STATE_REPO: ${{ vars.STATE_REPO }}
       MODE: ${{ inputs.mode || 'run' }}
       IDEASCRAPPER_SUMMARY_FILE: /tmp/summary.txt
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with: {python-version: "3.12"}
       - run: pip install -r requirements.txt
       - name: Check private storage is configured
+        id: state
+        env:
+          # Acepta STATE_REPO como variable (recomendado) o como secreto (error típico).
+          RAW_REPO: ${{ vars.STATE_REPO || secrets.STATE_REPO }}
+          HAS_TOKEN: ${{ secrets.STATE_REPO_TOKEN != '' }}
+          HAS_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
         run: |
-          if [ -z "$STATE_REPO" ] || [ -z "${{ secrets.STATE_REPO_TOKEN != '' && 'x' || '' }}" ]; then
-            echo "::error::Configura vars.STATE_REPO y secrets.STATE_REPO_TOKEN (docs/OPERATIONS.md). No se guardará nada en el repo público."
-            exit 1
+          # Normaliza: quita espacios, "https://github.com/" y ".git" finales.
+          repo="$(printf '%s' "$RAW_REPO" | tr -d '[:space:]')"
+          repo="${repo#https://}"; repo="${repo#github.com/}"; repo="${repo%.git}"; repo="${repo%/}"
+          ok=1
+          if [ -z "$repo" ]; then
+            echo "::error::Falta STATE_REPO. Créalo en Settings → Secrets and variables → Actions → pestaña Variables (de ESTE repo, IdeaScrapper) con valor HugoLopezGon/IdeaScrapper-data."
+            ok=0
+          elif ! printf '%s' "$repo" | grep -Eq '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'; then
+            echo "::error::STATE_REPO tiene un formato raro. Debe ser exactamente: HugoLopezGon/IdeaScrapper-data"
+            ok=0
           fi
+          if [ "$HAS_TOKEN" != "true" ]; then
+            echo "::error::Falta el secreto STATE_REPO_TOKEN en Settings → Secrets and variables → Actions → pestaña Secrets → 'Repository secrets' de ESTE repo (no en Environments, Codespaces ni Dependabot)."
+            ok=0
+          fi
+          if [ "$MODE" = "run" ] && [ "$HAS_KEY" != "true" ]; then
+            echo "::warning::Falta ANTHROPIC_API_KEY: se ejecutará sin Claude (solo estrategias deterministas)."
+          fi
+          [ "$ok" = 1 ] || exit 1
+          echo "repo=$repo" >> "$GITHUB_OUTPUT"
+          echo "Almacenamiento privado configurado ✔"
       - name: Restore private state
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
-          repository: ${{ vars.STATE_REPO }}
+          repository: ${{ steps.state.outputs.repo }}
           token: ${{ secrets.STATE_REPO_TOKEN }}
           path: _state
       - run: |
