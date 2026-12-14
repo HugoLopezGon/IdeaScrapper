@@ -1,0 +1,41 @@
+"""The repo is public: guard the workflow properties that keep secrets and ideas private."""
+from pathlib import Path
+
+import yaml
+
+WF = Path(__file__).resolve().parent.parent / ".github" / "workflows"
+
+
+def load(name):
+    d = yaml.safe_load((WF / name).read_text(encoding="utf-8"))
+    return d, d.get("on", d.get(True))   # PyYAML parses the key `on` as True
+
+
+def test_no_workflow_exposes_secrets_to_untrusted_triggers():
+    for f in WF.glob("*.yml"):
+        text = f.read_text(encoding="utf-8")
+        _, on = load(f.name)
+        assert "pull_request_target" not in on, f.name
+        if "secrets." in text:
+            assert set(on) <= {"schedule", "workflow_dispatch"}, f"{f.name} uses secrets with {set(on)}"
+
+
+def test_run_workflow_keeps_data_private():
+    d, on = load("run.yml")
+    text = (WF / "run.yml").read_text(encoding="utf-8")
+    assert d["permissions"] == {"contents": "read"}                  # cannot push to the public repo
+    assert "upload-artifact" not in text and "upload-pages-artifact" not in text
+    assert "${{ inputs.feedback }}" not in text.split("FEEDBACK:")[1].split("\n", 1)[1]  # only via env, no injection
+    assert "-v run" not in text                                         # no verbose logs in public CI
+    job = d["jobs"]["run"]
+    assert "repository_owner" in job["if"]                              # forks don't run it
+
+
+def test_published_artifacts_contain_code_only():
+    app = (WF / "app.yml").read_text(encoding="utf-8")
+    assert "path: app}" in app
+    android = (WF / "android.yml").read_text(encoding="utf-8")
+    assert "secrets." not in android
+    gitignore = (WF.parent.parent / ".gitignore").read_text(encoding="utf-8")
+    for p in ("data/", "reports/", "site/", "_state/", ".env"):
+        assert p in gitignore

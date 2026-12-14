@@ -45,7 +45,13 @@ def main(argv: list[str] | None = None) -> int:
         overrides["ideation"] = {"seed": a.seed}
     cfg = load_config(a.config, overrides)
     store = Store(resolve(cfg, "db"))
+    try:
+        return _dispatch(a, cfg, store)
+    finally:
+        store.close()
 
+
+def _dispatch(a: argparse.Namespace, cfg: dict, store: Store) -> int:
     if a.cmd == "run":
         from .pipeline import run
         res = run(cfg, offline=a.offline, store=store)

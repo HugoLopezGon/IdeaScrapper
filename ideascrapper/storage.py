@@ -31,6 +31,9 @@ class Store:
         self.conn.row_factory = sqlite3.Row
         self.conn.executescript(SCHEMA)
 
+    def close(self) -> None:
+        self.conn.close()
+
     # ---- generic key/value state (models, allocations, archives) ----
     def get_state(self, key: str, default: Any = None) -> Any:
         row = self.conn.execute("SELECT payload FROM state WHERE key=?", (key,)).fetchone()

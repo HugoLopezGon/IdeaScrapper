@@ -19,7 +19,12 @@ def cfg(tmp_path):
 
 @pytest.fixture
 def store(cfg):
-    return Store(cfg["paths"]["db"])
+    s = Store(cfg["paths"]["db"])
+    yield s
+    s.conn.close()
+
+
+WORDS = ["invoice", "freight", "clinic", "harvest", "tenant", "grading", "solar", "payroll", "returns", "grants"]
 
 
 class FakeMessages:
@@ -33,7 +38,8 @@ class FakeMessages:
         props = kw["output_config"]["format"]["schema"]["properties"]
         user = kw["messages"][0]["content"]
         if "ideas" in props:
-            data = {"ideas": [{"title": f"LLM idea {k}", "problem": "manual reconciliation", "solution": "agentic reconciliation with RAG",
+            data = {"ideas": [{"title": f"LLM idea {len(self.log)}-{k}", "problem": WORDS[len(self.log) % len(WORDS)] + " reconciliation",
+                               "solution": f"{WORDS[(len(self.log) + k) % len(WORDS)]} approach with {WORDS[(k * 3) % len(WORDS)]} agents",
                                "sector": "accounting_finance", "target_customer": "bookkeepers", "technologies": ["rag", "multi_agent"],
                                "yes_and": ["Yes, and it learns from corrections"], "need_index": 0, "why_surprising": "cross-sector"}
                               for k in range(3)]}
@@ -43,9 +49,12 @@ class FakeMessages:
                                  "execution_risk_delta": 0, "strongest_objection": "x", "what_would_change_my_mind": "y",
                                  "evidence_needed": "z"} for i in ids]}
         elif "proposals" in props:
-            data = {"proposals": []}
+            ids = [d["idea_id"] for d in json.loads(user[user.index("["):])]
+            data = {"proposals": [{"idea_id": i, "refined_solution": "refined", "conceptual_architecture": "arch",
+                                   "first_technical_experiment": "spike", "why_each_component": "why"} for i in ids]}
         elif "items" in props:
-            data = {"items": []}
+            ids = [d["idea_id"] for d in json.loads(user[user.index("["):])]
+            data = {"items": [{"idea_id": i, "alternative_hypotheses": ["other customer"]} for i in ids]}
         else:
             data = {"name": "inverse_personas", "instructions": "Start from the user nobody serves.", "rationale": "coverage"}
         return SimpleNamespace(stop_reason="end_turn", usage=SimpleNamespace(input_tokens=1500, output_tokens=1200),
