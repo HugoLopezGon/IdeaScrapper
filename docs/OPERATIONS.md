@@ -52,3 +52,24 @@ cd _state && git add -A && git commit -m feedback && git push
 ```
 
 `data/`, `reports/`, `site/` y `_state/` están en `.gitignore`: no se pueden subir al repo público por accidente.
+
+## Recuperación y vuelta atrás
+
+La base de datos lleva versión de esquema (`PRAGMA user_version`). Al abrir una base 2.x se copia a
+`data/backups/ideascrapper.v0.sqlite`, se verifica la copia y se migra en una sola transacción; si algo falla, el original no cambia.
+
+**Volver a 2.x:** revierte el merge en este repo y, en el repo privado, copia `data/backups/ideascrapper.v0.sqlite` sobre
+`data/ideascrapper.sqlite`. Pierdes solo lo hecho después de migrar.
+
+**Recuperar un día concreto:** cada ejecución es un commit del repo privado: `git checkout <commit> -- data/` y haz commit.
+
+**Deshacer un aprendizaje:** en la app, *Aprendizaje → Deshacer este aprendizaje*, o `python -m ideascrapper revert <idea_id> <event_id>`.
+
+**Una ejecución falló:** el feedback se guarda antes de la parte larga y el gasto de Claude también se conserva. Vuelve a lanzarla.
+Los ficheros que no se pueden leer quedan en `inbox/rejected/`.
+
+## Qué garantiza el presupuesto
+
+Antes de cada llamada se reserva su coste máximo estimado; si cruzaría el tope, la llamada no se hace. Lo que **no** puede garantizar
+el código es la factura del proveedor (cambios de precio, tokens contados de otra forma, otras aplicaciones con la misma clave).
+El límite que de verdad corta el gasto es el de la Claude Console.

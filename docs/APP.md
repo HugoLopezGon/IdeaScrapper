@@ -11,6 +11,9 @@ Desde la app instalable (PWA) puedes:
   - qué estrategias funcionan;
   - cómo se reparte el presupuesto de Claude;
   - qué ha aprendido de tus valoraciones.
+- Ver **todas las ideas** en ocho vistas (portfolio, catálogo completo, favoritas, en desarrollo, pendientes, futuras, para reconsiderar y descartadas), con búsqueda y filtros.
+- **Descartar y restaurar** ideas: desaparecen al momento y quedan en el historial.
+- Seguir en **Aprendizaje → Observatorio** cómo se procesa cada valoración y qué cambió.
 - Revisar el **portfolio**, abrir cada informe y **valorar** las ideas. Las valoraciones se envían juntas y alimentan el Continuous Learning Engine.
 - Recibir **notificaciones push** al terminar, fallar o detenerse cada ejecución.
 

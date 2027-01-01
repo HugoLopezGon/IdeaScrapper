@@ -29,7 +29,18 @@ Cada decisión indica la alternativa más simple considerada, siguiendo el princ
 - **Por qué**: 0 €, portable, inspeccionable, y el código puede seguir siendo público como portfolio. El workflow restaura y guarda el estado en el repo privado con un token limitado a ese repo; nada se escribe en el repo público ni en artefactos (que en un repo público también son públicos). Si no hay repo privado configurado, la ejecución se detiene.
 
 ### D8. Fixtures nunca cuentan como evidencia
-- **Por qué**: §10 exige separar lo observado de lo estimado. Las 20 señales de ejemplo permiten ejecutar sin red, pero su `source="fixture"` las excluye de Evidence Confidence y de la base «observada».
+- **Por qué**: §10 exige separar lo observado de lo estimado. Desde 3.0 solo se usan con `--offline`. Además, su `source="fixture"` las excluye de Evidence Confidence y de la base «observada».
 
 ### D9. Sin heurísticas de pre-filtro en la divergencia
 - **Por qué**: §5. La única poda en *Develop* es la de casi-duplicados exactos. Todo lo demás ocurre en la convergencia y queda registrado en las notas del informe.
+
+### D10. Calibración como función pura de las valoraciones vigentes
+- **Por qué**: elimina de raíz duplicados, orden y correcciones. Alternativa descartada: deduplicar y seguir multiplicando (no resuelve las correcciones).
+- **Coste**: recalcular todo en cada evento; con cientos de valoraciones son milisegundos.
+
+### D11. Seguir con SQLite y un monolito modular
+- **Por qué**: 3.000 ideas se exportan al catálogo en 0,2 s. No hay un requisito que pida otra base de datos.
+- **Cuándo cambiar**: el catálogo ocupa unos 1,2 KB por idea; cerca de 10.000 ideas convendrá partirlo en páginas.
+
+### D12. Casi-duplicados del histórico: mismo sector y mismo cliente
+- **Por qué**: el mismo texto para otro cliente es otra oportunidad; se conserva con la etiqueta `variant_of:`.

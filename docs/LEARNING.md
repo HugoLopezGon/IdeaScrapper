@@ -2,6 +2,27 @@
 
 Objetivo: aprender a **seleccionar** mejor sin **reducir** el espacio de generación.
 
+## Cómo se procesa cada evento (3.0)
+
+Cada valoración, nota, decisión o corrección es **un evento con identificador único**, aplicado en **una transacción**
+(`events.py`). La calibración no se multiplica en el sitio: `compute_calibration` la recalcula desde la valoración
+vigente de cada idea (la última por la hora en que la diste). Consecuencias, todas con test:
+
+- repetir o reenviar un evento no cambia nada; el orden de llegada tampoco;
+- valorar doce veces la misma idea cuenta una vez;
+- una valoración se puede corregir o retirar, y los parámetros vuelven a lo que implican las demás;
+- si algo falla se deshace entero, queda registrado y se reintenta hasta 3 veces.
+
+`site/learning.json` guarda etapas, antes/después, versión, justificación, uso de Claude y coste. La app lo muestra tal cual.
+Son ajustes de pesos con reglas explícitas, **no entrenamiento de un modelo**.
+
+## Estado de la idea ≠ calidad de la idea
+
+`lifecycle.py` guarda tu decisión (nueva, en revisión, guardada, interesante para negocio o para aprender, en desarrollo,
+pendiente de evidencia, descartada, archivada, para reconsiderar). Descartar nunca borra ni cambia puntuaciones por sí mismo.
+El agente solo puede proponer `descartada → para reconsiderar`, y exige dos pruebas: al menos 3 señales reales nuevas en el sector
+y una demanda superior a 1,5 veces la que había al descartarla (más 1 punto).
+
 ## Taxonomía de resultados
 
 `python -m ideascrapper feedback <idea_id> <outcome> --note "..."`
@@ -11,6 +32,7 @@ Objetivo: aprender a **seleccionar** mejor sin **reducir** el espacio de generac
 | `bad_idea` | calibración comercial del sector −5 % | sí (sigue disponible para recombinación) |
 | `commercial_risk` | calibración comercial −3 % | sí |
 | `inaccessible_dependency` | calibración de riesgo +5 % | sí (se reevalúa más adelante) |
+| `not_interested` (gusto personal) | ninguno: no es evidencia de mercado | descartada, sin penalizar nada |
 | `high_technical_complexity` | calibración de riesgo +2 %; el crecimiento no se toca | no |
 | `missing_current_skills` | entra en el *learning backlog* | no |
 | `bad_implementation` | ninguno sobre la idea; se reevalúa | no |

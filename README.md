@@ -12,7 +12,7 @@ Agente autónomo que descubre **necesidades reales** y genera un **portfolio div
 
 | Fase | Qué ocurre | Módulo |
 |---|---|---|
-| **Discover** | Recoge señales públicas (Hacker News, Reddit, GitHub Issues; fixtures sin red) | `ideascrapper/sources` |
+| **Discover** | Recoge señales públicas (Hacker News, Reddit, GitHub Issues; datos sintéticos solo con `--offline`) | `ideascrapper/sources` |
 | **Define** | Extrae necesidades normalizadas, sector, marcadores de dolor y de disposición a pagar | `extraction.py` |
 | **Develop** (divergente) | Motor híbrido **sin restricciones**: determinista, transferencia analógica, combinación de conceptos, contrafactuales, transferencia entre sectores, evolutivo con *novelty search*, recombinación de ideas rechazadas, Claude creativo ("Yes, and…"), Claude descubridor de conexiones y **estrategias inventadas por Claude** | `ideation/` |
 | **Deliver** (convergente) | Convergencia coherente, evaluación multiobjetivo, crítica de Claude acotada, fronteras de Pareto, MAP-Elites opcional, portfolio por categorías, informes extendidos | `evaluation/`, `selection/`, `report.py` |
@@ -47,7 +47,7 @@ Cinco categorías no excluyentes: **Quick Wins**, **Commercial Ventures**, **Eng
 
 ## Restricciones que se mantienen
 
-- Presupuesto operativo **< 10 €/mes** (límite duro validado en código; GitHub Actions + repo privado de datos = 0 €).
+- Presupuesto operativo **< 10 €/mes** (reserva previa por llamada; ver garantías reales en [docs/OPERATIONS.md](docs/OPERATIONS.md); GitHub Actions + repo privado de datos = 0 €).
 - Presupuesto por MVP **≤ 50 €**.
 - **Código público, datos privados**: la API key va como *secret* de Actions y las ideas, informes y dashboard se guardan solo en un repo privado aparte ([docs/OPERATIONS.md](docs/OPERATIONS.md)).
 - Seguridad, privacidad, legalidad (solo APIs públicas, sin datos personales), autonomía (ejecución semanal programada) y accesibilidad móvil (dashboard estático responsive, claro/oscuro).
@@ -62,6 +62,7 @@ Cinco categorías no excluyentes: **Quick Wins**, **Commercial Ventures**, **Eng
 - [docs/DECISIONS.md](docs/DECISIONS.md) — decisiones de diseño y alternativas descartadas.
 - [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) — supuestos sobre la especificación original.
 - [docs/OPERATIONS.md](docs/OPERATIONS.md) — ejecución autónoma, secretos y datos privados.
+- [docs/UPGRADE_3.0.md](docs/UPGRADE_3.0.md) — seguimiento de la evolución a 3.0: hallazgos, cambios, riesgos y pendientes.
 - [docs/APP.md](docs/APP.md) — app del teléfono: ejecutar/detener, KPIs de aprendizaje, valoraciones y notificaciones.
 
 ## Tests
