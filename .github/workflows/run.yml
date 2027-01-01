@@ -74,6 +74,15 @@ jobs:
           [ "$ok" = 1 ] || exit 1
           echo "repo=$repo" >> "$GITHUB_OUTPUT"
           echo "Almacenamiento privado configurado ✔"
+      - name: Refuse to continue unless the data repo is private
+        env:
+          GH_TOKEN: ${{ secrets.STATE_REPO_TOKEN }}
+          REPO: ${{ steps.state.outputs.repo }}
+        run: |
+          if [ "$(gh api "repos/$REPO" --jq .private)" != "true" ]; then
+            echo "::error::El repo de datos no es privado (o no se puede comprobar). No se lee ni se guarda nada."
+            exit 1
+          fi
       - name: Restore private state
         uses: actions/checkout@v5
         with:
@@ -87,41 +96,38 @@ jobs:
           ln -s "$PWD/_state/site" site
           ln -s "$PWD/_state/inbox" inbox
       - name: Read notes and ratings from the phone (private inbox)
+        id: ingest
         run: python -m ideascrapper ingest-inbox
       - name: Apply legacy ratings (app without notes token)
         if: env.MODE == 'feedback' && inputs.feedback != ''
         env:
           FEEDBACK: ${{ inputs.feedback }}
         run: python -m ideascrapper apply-feedback "$FEEDBACK"
+      # Saved before the long run, so a failure or a cancellation later can never lose feedback.
+      - name: Save learning to the private repo
+        working-directory: _state
+        run: bash "$GITHUB_WORKSPACE/scripts/persist_state.sh" feedback
       - name: Run Double Diamond cycle
         if: env.MODE == 'run'
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: python -m ideascrapper run
+      # Also after a failure or a cancellation: what was spent on Claude must stay on the books.
       - name: Persist to private repo
+        if: always() && env.MODE == 'run' && steps.ingest.outcome == 'success'
         working-directory: _state
-        run: |
-          git config user.name "ideascrapper-bot"
-          git config user.email "ideascrapper-bot@users.noreply.github.com"
-          git add -A
-          git commit -qm "$MODE $(date -u +%FT%TZ)" || echo "nothing to commit"
-          # The app may have dropped a new note in inbox/ meanwhile: rebase onto it (never conflicts: different files).
-          ok=0
-          for i in 1 2 3; do
-            if git pull -q --rebase && git push -q; then ok=1; break; fi
-            sleep 5
-          done
-          [ "$ok" = 1 ]
+        run: bash "$GITHUB_WORKSPACE/scripts/persist_state.sh" "$MODE"
       - name: Notify phone
-        if: always() && env.MODE == 'run'
+        if: always()
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           APP_URL: ${{ vars.APP_URL }}
           STATUS: ${{ job.status }}
         run: |
           [ -z "$NTFY_TOPIC" ] && exit 0
+          if [ "$MODE" = "feedback" ]; then OK_TITLE="IdeaScrapper: feedback procesado"; else OK_TITLE="IdeaScrapper: nuevas oportunidades"; fi
           case "$STATUS" in
-            success)   TITLE="IdeaScrapper: nuevas oportunidades"; TAGS="bulb"; MSG="$(cat /tmp/summary.txt 2>/dev/null || echo 'Ejecución completada')";;
+            success)   TITLE="$OK_TITLE"; TAGS="bulb"; MSG="$(cat /tmp/summary.txt 2>/dev/null || echo 'Ejecución completada')";;
             cancelled) TITLE="IdeaScrapper: ejecución detenida"; TAGS="stop_sign"; MSG="Cancelada desde la app o GitHub";;
             *)         TITLE="IdeaScrapper: la ejecución falló"; TAGS="warning"; MSG="Abre la app para ver el estado";;
           esac

@@ -48,13 +48,23 @@ def test_published_artifacts_contain_code_only():
 
 
 def test_notes_never_travel_through_public_workflow():
-    app = (WF.parent.parent / "app" / "app.js").read_text(encoding="utf-8")
+    app = "".join(p.read_text(encoding="utf-8") for p in (WF.parent.parent / "app").glob("*.js"))
     # with the notes token, the app writes to the private repo and dispatches with an EMPTY feedback input
     assert "await putInbox(" in app and 'dispatch({ mode: "feedback", feedback: "" })' in app
     assert "dataRepo()}/contents/inbox/" in app and "token: S.notesToken" in app
     run = (WF / "run.yml").read_text(encoding="utf-8")
     assert "python -m ideascrapper ingest-inbox" in run
-    assert '[ "$ok" = 1 ]' in run          # persist fails loudly if it cannot push
+    persist = (WF.parent.parent / "scripts" / "persist_state.sh").read_text(encoding="utf-8")
+    assert '[ "$ok" = 1 ]' in persist and "set -euo pipefail" in persist      # fails loudly if it cannot push
+
+
+def test_run_refuses_a_public_data_repo_and_saves_feedback_first():
+    steps = [s.get("name", "") for s in load("run.yml")[0]["jobs"]["run"]["steps"]]
+    order = [next(n for n, s in enumerate(steps) if s.startswith(p)) for p in
+             ("Refuse to continue", "Restore private", "Read notes", "Save learning", "Run Double", "Persist to private")]
+    assert order == sorted(order)
+    last = next(s for s in load("run.yml")[0]["jobs"]["run"]["steps"] if s.get("name") == "Persist to private repo")
+    assert last["if"].startswith("always()") and "ingest.outcome" in last["if"]
 
 
 def test_android_bridge_only_copies_shares_and_reports_version():
