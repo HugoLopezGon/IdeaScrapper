@@ -45,6 +45,8 @@ reasoning_allocation:
 ideation:
   ideas_per_run: 60
   # Exploración mínima protegida: cada estrategia recibe al menos esta fracción del cupo.
+  # Parecido (0-1) a partir del cual una idea del mismo sector y cliente se considera repetida del histórico.
+  history_duplicate_threshold: 0.92
   min_strategy_share: 0.06
   # Fracción del cupo reservada a exploración pura (estrategias poco probadas, novelty).
   exploration_share: 0.20
@@ -93,7 +95,8 @@ sources:
   hackernews: {enabled: true, queries: ["is there a tool", "I wish there was", "ask hn: how do you", "we built an internal tool", "spreadsheet hell"], hits_per_query: 20}
   reddit: {enabled: true, subreddits: ["SaaS", "smallbusiness", "Entrepreneur", "sysadmin", "dataengineering", "MachineLearning", "freelance", "accounting"], limit: 25}
   github_issues: {enabled: true, queries: ["feature request integration", "is there a way to automate"], per_page: 20}
-  fixtures: {enabled: true}      # siempre disponible: permite funcionar sin red
+  # Datos SINTÉTICOS. Solo se usan con `run --offline` (demo y tests). En ejecuciones normales quedan fuera.
+  fixtures: {enabled: false}
 
 paths:
   db: data/ideascrapper.sqlite

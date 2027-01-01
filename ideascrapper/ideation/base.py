@@ -79,6 +79,7 @@ class IdeationContext:
     cfg: dict[str, Any]
     llm: Any = None
     archive_vectors: list[list[float]] = field(default_factory=list)
+    repeated: int = 0                 # near-identical to an idea from an earlier run: not proposed again
 
 
 def short(text: str, n: int) -> str:

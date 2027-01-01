@@ -19,13 +19,15 @@ def test_reddit_and_github_parsing():
 
 
 def test_failing_source_never_stops_the_run(cfg, monkeypatch):
-    def boom(_cfg):
+    def boom(_cfg, **_):
         raise TimeoutError("down")
     monkeypatch.setitem(base.SOURCES, "hackernews", boom)
-    monkeypatch.setitem(base.SOURCES, "reddit", lambda c: [])
-    monkeypatch.setitem(base.SOURCES, "github_issues", lambda c: [])
+    monkeypatch.setitem(base.SOURCES, "reddit", lambda c, **_: [])
+    monkeypatch.setitem(base.SOURCES, "github_issues", lambda c, **_: [])
     signals, status = collect_all(cfg)
-    assert status["hackernews"] == "error: TimeoutError" and status["fixtures"].startswith("ok") and signals
+    assert status["hackernews"] == "error: TimeoutError" and status["reddit"] == "ok (0)"
+    # synthetic data never fills the gap left by a dead source
+    assert status["fixtures"] == "disabled" and signals == []
 
 
 def test_offline_uses_only_fixtures(cfg):

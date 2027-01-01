@@ -37,6 +37,26 @@ def dedupe(ideas: list[Idea], known: set[str], threshold: float = 0.92) -> list[
     return out
 
 
+def split_known(ideas: list[Idea], history: list[Idea], threshold: float = 0.92) -> tuple[list[Idea], list[tuple[Idea, Idea]]]:
+    """Separate what was already proposed in earlier runs. A near-identical text for another sector or customer is a
+    different opportunity: it is kept and linked to its predecessor (tag ``variant_of:``) instead of being dropped."""
+    old = [(h, vector(h.text())) for h in history]
+    fresh, repeated = [], []
+    for i in ideas:
+        v = vector(i.text())
+        close = [(cosine(v, w), h) for h, w in old]
+        close = [(c, h) for c, h in close if c >= threshold]
+        same = next((h for c, h in sorted(close, key=lambda x: -x[0])
+                     if h.sector == i.sector and h.target_customer == i.target_customer), None)
+        if same:
+            repeated.append((i, same))
+            continue
+        if close:
+            i.tags.append("variant_of:" + max(close, key=lambda x: x[0])[1].id)
+        fresh.append(i)
+    return fresh, repeated
+
+
 def run_divergence(ctx: IdeationContext, store: Any, allocator: StrategyAllocator) -> tuple[list[Idea], dict[str, int]]:
     strategies = strategies_for(ctx, store)
     quota = allocator.allocate([s.name for s in strategies], ctx.cfg["ideation"]["ideas_per_run"])
@@ -53,6 +73,8 @@ def run_divergence(ctx: IdeationContext, store: Any, allocator: StrategyAllocato
     depth = ctx.cfg["ideation"]["yes_and_depth"]
     yes_and(ctx, [i for i in ideas if not i.elaborations and ctx.rng.random() < 0.5], depth)
     ideas = dedupe(ideas, {i.id for i in ctx.history})
+    ideas, repeated = split_known(ideas, ctx.history, ctx.cfg["ideation"]["history_duplicate_threshold"])
+    ctx.repeated = len(repeated)
     # Strategy discovery: occasionally ask Claude for a new generation recipe.
     if ctx.llm is not None and getattr(ctx.llm, "enabled", False) and ctx.rng.random() < 0.25:
         recipe = propose_recipe(ctx, allocator.report())
