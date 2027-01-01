@@ -56,6 +56,14 @@ details summary{cursor:pointer;color:var(--ink2);font-size:.82rem;margin-top:6px
 .report h1{font-size:1.15rem}.report h2{font-size:1rem;margin-top:1.2em}.report table{font-size:.78rem}.report{overflow-x:auto}
 .toast{position:fixed;left:12px;right:12px;bottom:84px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:12px;z-index:5;display:none}
 .hidden{display:none}
+.alertw{border-left:4px solid var(--warn);position:sticky;top:calc(56px + env(safe-area-inset-top));z-index:2}
+.wrap{flex-wrap:wrap;margin-top:8px}.wrap button{padding:10px 12px}
+.pill{display:inline-block;padding:1px 9px;border-radius:99px;font-size:.74rem;background:var(--grid);margin:3px 0}
+.pill.completed{background:var(--good);color:#fff}.pill.failed{background:var(--crit);color:#fff}.pill.awaiting_llm{background:var(--warn);color:#0b0b0b}
+.stages{list-style:none;padding:0;margin:8px 0;font-size:.85rem}.stages li{display:flex;gap:8px;padding:4px 0;align-items:flex-start}
+.note{background:var(--bg);border-radius:10px;padding:10px;margin:8px 0;font-size:.88rem}
+.filters{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;margin-bottom:10px}
+.card,.card b,.muted{overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -68,6 +76,10 @@ details summary{cursor:pointer;color:var(--ink2);font-size:.82rem;margin-top:6px
   <button data-tab="ideas"><b>💡</b>Ideas</button>
   <button data-tab="settings"><b>⚙</b>Ajustes</button>
 </nav>
+<script src="charts.js"></script>
+<script src="outbox.js"></script>
+<script src="observatory.js"></script>
+<script src="ideas.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
