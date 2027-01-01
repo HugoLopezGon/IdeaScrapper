@@ -1,6 +1,6 @@
 [project]
 name = "ideascrapper"
-version = "2.0.0"
+version = "3.0.0b1"
 description = "Hybrid opportunity discovery engine: commercial value + engineering growth"
 requires-python = ">=3.10"
 dependencies = ["PyYAML>=6.0", "anthropic>=0.75"]
@@ -16,3 +16,13 @@ ideascrapper = ["sources/fixtures.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 160
+
+[tool.ruff.lint]
+select = ["E9", "F", "B"]
+ignore = ["B023", "B905"]      # lambdas used inside the same iteration; zip over equal or offset sequences
+
+[tool.mypy]
+ignore_missing_imports = true

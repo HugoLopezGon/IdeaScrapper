@@ -9,6 +9,7 @@ from typing import Any
 
 from .budget import BudgetGuard
 from .ideation import StrategyAllocator
+from .lifecycle import closed_ids
 from .models import Category, Evaluation, Idea
 from .report import CAT_LABEL, render_markdown
 from .storage import Store
@@ -130,7 +131,8 @@ def build(store: Store, cfg: dict[str, Any], out_dir: Path) -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "ideas").mkdir(exist_ok=True)
     runs = store.runs()
-    portfolio = store.portfolio()
+    closed = closed_ids(store)
+    portfolio = [p for p in store.portfolio() if p["idea_id"] not in closed]
     evals = store.latest_evaluations()
     ideas = {i.id: i for i in store.ideas([p["idea_id"] for p in portfolio])}
     budget = BudgetGuard(store, cfg).summary()
@@ -209,11 +211,12 @@ def build(store: Store, cfg: dict[str, Any], out_dir: Path) -> Path:
 def build_markdown(store: Store, cfg: dict[str, Any], path: Path) -> Path:
     """Markdown index of the portfolio: readable in the GitHub mobile app inside a PRIVATE repo."""
     runs = store.runs()
-    portfolio = store.portfolio()
+    closed = closed_ids(store)
+    portfolio = [p for p in store.portfolio() if p["idea_id"] not in closed]
     evals = store.latest_evaluations()
     ideas = {i.id: i for i in store.ideas([p["idea_id"] for p in portfolio])}
     budget = BudgetGuard(store, cfg).summary()
-    last = runs[-1] if runs else {"id": "", "metrics": {}}
+    last: dict[str, Any] = runs[-1] if runs else {"id": "", "metrics": {}}
     m = last["metrics"]
     lines = ["# IdeaScrapper — portfolio actual", "",
              f"Run `{last['id']}` · gasto del mes **{budget['spent_eur']:.2f} €** de {budget['cap_eur']:.0f} € · "

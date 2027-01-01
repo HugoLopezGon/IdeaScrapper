@@ -70,7 +70,10 @@ class PortfolioSelector:
             order += [ids[k] for k in front_sorted]
         return order
 
-    def _fill(self, order: list[str], evals: dict[str, Evaluation], ideas: dict[str, Idea]) -> list[dict[str, Any]]:
+    def _fill(self, order: list[str], evals: dict[str, Evaluation], ideas: dict[str, Idea],
+              refused: dict[str, str] | None = None) -> list[dict[str, Any]]:
+        """refused (output): for each idea left out, the constraint that stopped it in the final pass."""
+        refused = {} if refused is None else refused
         size = self.sc["portfolio_size"]
         cat_cap = max(1, int(size * self.sc["max_category_share"]))
         sec_cap = max(1, int(size * self.sc["max_sector_share"]))
@@ -82,11 +85,14 @@ class PortfolioSelector:
             return min(evals[iid].categories, key=lambda c: cat_count[c])
 
         def take(iid: str, reason: str) -> bool:
-            if any(c["idea_id"] == iid for c in chosen) or len(chosen) >= size:
+            if any(c["idea_id"] == iid for c in chosen):
                 return False
             p = primary(iid)
-            if cat_count[p] >= cat_cap or sec_count[ideas[iid].sector] >= sec_cap:
+            refused[iid] = ("size" if len(chosen) >= size else "category" if cat_count[p] >= cat_cap
+                            else "sector" if sec_count[ideas[iid].sector] >= sec_cap else "")
+            if refused[iid]:
                 return False
+            del refused[iid]
             chosen.append({"idea_id": iid, "categories": [c.value for c in evals[iid].categories],
                            "primary": p.value, "reason": reason})
             cat_count[p] += 1
@@ -116,15 +122,17 @@ class PortfolioSelector:
         in_budget = [i for i in evals if evals[i].within_budget]
         future = [i for i in evals if not evals[i].within_budget]
         if not in_budget:
-            return {"portfolio": [], "future": future, "metrics": {}}
-        plain = self._fill(self._order(in_budget, evals, ideas), evals, ideas)
+            return {"portfolio": [], "future": future, "metrics": {}, "decisions": self._decisions([], {}, evals, ideas)}
+        refused: dict[str, str] = {}
+        plain = self._fill(self._order(in_budget, evals, ideas), evals, ideas, refused)
         ids_plain = [c["idea_id"] for c in plain]
         metrics: dict[str, Any] = {"pareto_front_size": sum(1 for i in in_budget if evals[i].pareto_rank == 0)}
         choice = plain
         mode = self.sc["map_elites"]["enabled"]
         if mode in (True, "auto"):
             cells = map_elites(ideas, {i: evals[i] for i in in_budget}, self.sc["map_elites"]["complexity_bins"])
-            me = self._fill(self._order(in_budget, evals, ideas, elites=set(cells.values())), evals, ideas)
+            refused_me: dict[str, str] = {}
+            me = self._fill(self._order(in_budget, evals, ideas, elites=set(cells.values())), evals, ideas, refused_me)
             ids_me = [c["idea_id"] for c in me]
             d_plain, d_me = diversity(ids_plain, ideas), diversity(ids_me, ideas)
             q_plain, q_me = quality(ids_plain, evals), quality(ids_me, evals)
@@ -132,7 +140,7 @@ class PortfolioSelector:
             metrics["map_elites"] = {"cells": len(cells), "diversity_gain": round(d_me - d_plain, 4),
                                      "quality_delta": round(q_me - q_plain, 4), "used": use_me}
             if use_me:
-                choice = me
+                choice, refused = me, refused_me
         # non-adaptive baseline: random portfolio of the same size from the same candidates
         rng = random.Random(seed)
         base = rng.sample(in_budget, min(len(choice), len(in_budget)))
@@ -143,4 +151,24 @@ class PortfolioSelector:
             "sector_coverage": len({ideas[i].sector for i in ids}),
             "category_mix": dict(Counter(c["primary"] for c in choice)),
         })
-        return {"portfolio": choice, "future": future, "metrics": metrics}
+        return {"portfolio": choice, "future": future, "metrics": metrics,
+                "decisions": self._decisions(choice, refused, evals, ideas)}
+
+    def _decisions(self, chosen: list[dict[str, Any]], refused: dict[str, str], evals: dict[str, Evaluation],
+                   ideas: dict[str, Idea]) -> dict[str, dict[str, Any]]:
+        """Why every candidate is in or out. Built from what the selection actually did, for the founder to read."""
+        out: dict[str, dict[str, Any]] = {}
+        picked = {c["idea_id"]: c for c in chosen}
+        for iid, e in evals.items():
+            if iid in picked:
+                out[iid] = {"selected": True, "reason": picked[iid]["reason"]}
+            elif not e.within_budget:
+                out[iid] = {"selected": False, "constraint": "budget",
+                            "reason": f"MVP estimado en {e.estimates.mvp_cost_eur:.0f} €, por encima de tu tope por MVP: queda como oportunidad futura"}
+            else:
+                why = {"sector": f"el sector {ideas[iid].sector} ya ocupaba su máximo en la cartera",
+                       "category": "sus categorías ya ocupaban su máximo en la cartera",
+                       "size": f"la cartera de {self.sc['portfolio_size']} ya estaba completa con ideas mejor ordenadas"}
+                key = refused.get(iid, "size")
+                out[iid] = {"selected": False, "constraint": key, "reason": f"{why[key]} (frente de Pareto {e.pareto_rank})"}
+        return out

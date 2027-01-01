@@ -32,7 +32,7 @@ def test_inbox_ingest_validates_and_deletes(cfg, store, tmp_path):
         "garbage"]})
     _write_inbox(cfg, "b.json", "{not json")
     res = ingest_inbox(store, cfg)
-    assert res == {"files": 2, "ratings": 1, "notes": 2, "skipped": 4}
+    assert res == {"files": 2, "ratings": 1, "notes": 2, "decisions": 0, "skipped": 4}
     assert not list(resolve(cfg, "inbox").glob("*.json"))
     notes = store.notes()
     assert len(notes) == 2 and "\x00" not in notes[0]["note"] and len(notes[1]["note"]) == 1000

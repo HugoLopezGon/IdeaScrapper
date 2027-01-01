@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from .budget import BudgetGuard
+from . import lifecycle
 from .ideation import StrategyAllocator
 from .learning import POSITIVE, REJECTING
 from .preferences import lessons
@@ -40,22 +41,24 @@ def build_kpis(store: Store, cfg: dict[str, Any]) -> dict[str, Any]:
             "generated_by_strategy": m.get("generated_by_strategy", {}),
         })
     fb = store.feedback()
-    counts = Counter(f["outcome"] for f in fb)
+    effective = store.effective_feedback()        # one rating per idea: repeats and reverted ones do not count
+    counts = Counter(f["outcome"] for f in effective.values())
     acc = sum(counts[o.value] for o in POSITIVE)
     rej = sum(counts[o.value] for o in REJECTING)
 
     portfolio = store.portfolio()
     evals = store.latest_evaluations()
     ideas = {i.id: i for i in store.ideas([p["idea_id"] for p in portfolio])}
-    last_run = runs[-1]["id"] if runs else ""
-    latest_outcome = {f["idea_id"]: f["outcome"] for f in fb}
+    last = runs[-1]["metrics"] if runs else {}
+    states = lifecycle.states(store)
+    latest_outcome = {i: f["outcome"] for i, f in effective.items()}
     notes_by_idea: dict[str, list[str]] = {}
     for n in store.notes():
         notes_by_idea.setdefault(n["idea_id"], []).append(n["note"])
     items = []
     for p in portfolio:
         i, e = ideas.get(p["idea_id"]), evals.get(p["idea_id"])
-        if not i or not e:
+        if not i or not e or states.get(i.id, "new") not in lifecycle.ACTIVE:
             continue
         items.append({
             "id": i.id, "title": i.title, "sector": i.sector, "strategy": i.strategy,
@@ -63,7 +66,7 @@ def build_kpis(store: Store, cfg: dict[str, Any]) -> dict[str, Any]:
             "scores": {k: {"v": round(getattr(e, k).value, 1), "basis": getattr(e, k).basis.value} for k in OBJ},
             "mvp_weeks": e.estimates.mvp_weeks, "mvp_cost": e.estimates.mvp_cost_eur,
             "learning_weeks": e.estimates.learning_weeks, "missing_skills": e.skill_gap.missing,
-            "report": f"reports/{last_run}/{i.id}.md", "feedback": latest_outcome.get(i.id),
+            "report": f"reports/ideas/{i.id}.md", "state": states.get(i.id, "new"), "feedback": latest_outcome.get(i.id),
             "notes": notes_by_idea.get(i.id, [])[-3:], "refined_from": i.parent_ids if i.strategy == "founder_refinement" else [],
         })
     return {
@@ -72,9 +75,13 @@ def build_kpis(store: Store, cfg: dict[str, Any]) -> dict[str, Any]:
         "runs": series,
         "strategies": StrategyAllocator(store, cfg).report(),
         "calibration": {k: store.get_state(f"calib_{k}", {}) for k in ("commercial", "engineering", "career", "risk")},
-        "feedback": {"total": len(fb), "by_outcome": dict(counts),
+        "feedback": {"total": len(effective), "received": len(fb), "by_outcome": dict(counts),
                      "acceptance": round(acc / (acc + rej), 3) if acc + rej else None},
         "health": (store.get_state("health_history", []) or [None])[-1],
+        "ops": {k: last.get(k) for k in ("sources", "data_mode", "live_sources", "market_evidence", "source_concentration",
+                                         "phase_seconds", "signals_new", "signals_total", "llm_calls", "llm_skipped_for_budget",
+                                         "llm_invalid_answers", "llm_enabled", "generated_by_strategy", "repeated_ideas_dropped",
+                                         "reconsideration_proposed")} | {"last_success": runs[-1]["finished_at"] if runs else None},
         "learning_backlog": store.get_state("learning_backlog", []),
         "lessons": lessons(store),
         "portfolio": items,
