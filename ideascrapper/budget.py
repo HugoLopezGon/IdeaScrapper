@@ -1,7 +1,11 @@
 """Operational budget (< 10 €/month) and adaptive reasoning allocation (§4).
 
 Two separate concepts live here:
-* BudgetGuard — hard monthly cap + per-run cap + per-phase allowance.
+* BudgetGuard — monthly cap + per-run cap + per-phase allowance. Each call reserves its worst-case
+  cost in the ledger BEFORE it is sent and settles it afterwards, so a crash cannot hide spending.
+  What this guarantees: no call starts if its estimate would cross the cap. What it cannot guarantee:
+  the provider's own bill (price changes, tokens counted differently). The real backstop is the
+  spending limit in the Claude Console (docs/OPERATIONS.md).
 * ReasoningAllocator — how that money is distributed among the reasoning
   phases (discovery, creative, critical, convergence, alternatives). It adapts
   to the observed value of each phase but every phase keeps a protected floor,
@@ -17,11 +21,16 @@ from .storage import Store
 PHASES = ("discovery", "creative", "critical", "convergence", "alternatives")
 
 # USD per million tokens (input, output). Thinking tokens bill as output.
+# Checked against platform.claude.com/docs; bump the version whenever a price changes.
+PRICING_VERSION = "2027-01-01"
 PRICING_USD = {
+    "claude-opus-5-6": (4.00, 20.00),
+    "claude-sonnet-5-6": (2.00, 10.00),
     "claude-opus-5-5": (4.00, 20.00),
     "claude-sonnet-5-5": (2.00, 10.00),
     "claude-haiku-5-5": (0.10, 0.50),
 }
+LONG_PROMPT = {"claude-haiku-5-5": (100_000, (0.50, 2.50))}     # prompts above N tokens cost more
 
 
 def month_key(now: datetime | None = None) -> str:
@@ -30,6 +39,8 @@ def month_key(now: datetime | None = None) -> str:
 
 def cost_eur(model: str, input_tokens: int, output_tokens: int, usd_to_eur: float) -> float:
     pin, pout = PRICING_USD.get(model, max(PRICING_USD.values()))
+    if model in LONG_PROMPT and input_tokens > LONG_PROMPT[model][0]:
+        pin, pout = LONG_PROMPT[model][1]
     return (input_tokens * pin + output_tokens * pout) / 1_000_000 * usd_to_eur
 
 
@@ -104,11 +115,28 @@ class BudgetGuard:
             and self.run_spent + est_eur <= self.run_cap
         )
 
-    def record(self, phase: str, model: str, inp: int, out: int, purpose: str) -> float:
+    def reserve(self, phase: str, model: str, est_eur: float, purpose: str) -> int | None:
+        """Check and reserve in one database transaction, so two processes cannot both take the last euro."""
+        with self.store.transaction():
+            if not self.can_spend(phase, est_eur):
+                return None
+            entry = self.store.add_ledger(self.month, phase, model, 0, 0, est_eur, purpose, status="reserved",
+                                          estimated=est_eur, pricing_version=PRICING_VERSION)
+        self.run_spent += est_eur
+        return entry
+
+    def settle(self, entry: int, est_eur: float, model: str, inp: int, out: int) -> float:
         c = cost_eur(model, inp, out, self.usd_to_eur)
-        self.store.add_ledger(self.month, phase, model, inp, out, c, purpose)
-        self.run_spent += c
+        self.store.update_ledger(entry, status="settled", cost=c, inp=inp, out=out, model=model)
+        self.run_spent += c - est_eur
         return c
+
+    def release(self, entry: int, est_eur: float) -> None:
+        self.store.update_ledger(entry, status="released", cost=0.0)
+        self.run_spent -= est_eur
+
+    def unconfirmed(self, entry: int, est_eur: float) -> None:
+        self.store.update_ledger(entry, status="unconfirmed", cost=est_eur)
 
     def summary(self) -> dict[str, Any]:
         by_phase = self.store.ledger_by_phase(self.month)
@@ -118,5 +146,7 @@ class BudgetGuard:
             "spent_eur": round(self.spent(), 4),
             "remaining_eur": round(self.remaining(), 4),
             "allocation": {p: round(self.allocator.weights.get(p, 0.0), 3) for p in PHASES},
+            "by_status": {k: round(v, 4) for k, v in self.store.ledger_by_status(self.month).items()},
+            "pricing_version": PRICING_VERSION,
             "spent_by_phase": {p: round(by_phase.get(p, 0.0), 4) for p in PHASES},
         }
