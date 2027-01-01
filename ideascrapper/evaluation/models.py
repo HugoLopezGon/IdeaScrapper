@@ -6,11 +6,10 @@ none of them feeds back into generation.
 """
 from __future__ import annotations
 
-import math
 import statistics
 from typing import Any
 
-from ..extraction import classify_sector
+from ..extraction import classify_sector, engagement
 from ..knowledge import TECHNOLOGIES
 from ..models import Basis, Idea, Need, Score, Signal, SkillGap
 from ..textsim import cosine, vector
@@ -29,7 +28,7 @@ def mean(xs: list[float]) -> float:
 
 
 class Calibrated:
-    """Per-sector multiplicative calibration learned from explicit feedback."""
+    """Per-sector multiplier. Read-only here: learning.compute_calibration derives it from the ratings in force."""
     key = ""
 
     def __init__(self, store: Any):
@@ -38,10 +37,6 @@ class Calibrated:
 
     def factor(self, sector: str) -> float:
         return self.calib.get(sector, 1.0)
-
-    def adjust(self, sector: str, delta: float) -> None:
-        self.calib[sector] = clamp(self.factor(sector) * (1 + delta), 0.6, 1.4)
-        self.store.set_state(self.key, self.calib)
 
 
 class CommercialModel(Calibrated):
@@ -151,9 +146,9 @@ def evidence_score(needs: list[Need], signals: dict[str, Signal]) -> Score:
     if not real:
         return Score(1.5 if needs else 0.5, Basis.ESTIMATED, "no real signals: hypothesis only")
     sources = {s.source.split("/")[0] for s in real}
-    engagement = sum(math.log1p(s.score) + 0.5 * math.log1p(s.comments) for s in real)
+    total = sum(engagement(s) for s in real)
     will = any(n.willingness_markers for n in needs)
-    value = clamp(2 + 1.2 * len(real) + 1.5 * len(sources) + 0.3 * engagement + (1.5 if will else 0))
+    value = clamp(2 + 1.2 * len(real) + 1.5 * len(sources) + 0.3 * total + (1.5 if will else 0))
     return Score(value, Basis.OBSERVED, f"{len(real)} signals from {len(sources)} source types")
 
 

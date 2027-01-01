@@ -50,6 +50,7 @@ class Outcome(str, Enum):
     ACCEPTED = "accepted"
     PURSUING = "pursuing"
     LEARNING_PROJECT = "learning_project"   # "para aprender / portfolio": no commercial signal
+    NOT_INTERESTED = "not_interested"       # personal taste: says nothing about the market
 
 
 @dataclass
